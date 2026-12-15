@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.15-1020">
+<html lang="en" data-version="2026.12.15-1231">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -155,16 +155,16 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= data ================= */
 // act: bite activity at [dawn, midday, dusk]
 const SP=[
- {id:'bluegill',name:'Bluegill',min:.2,max:1.4,depth:[.55,.85],base:3,per:6,fight:.08,h:.56,len:34,xp:10,act:[.8,1.2,.9],col:{back:'#2f4f3a',body:'#5f8a5a',belly:'#e98a3a',fin:'#36513f',out:'#1a2a20',mark:'#3e5f40'},pat:'bars'},
- {id:'pumpkin',name:'Pumpkinseed',min:.15,max:1.1,depth:[.5,.85],base:3,per:7,fight:.06,h:.58,len:32,xp:12,act:[.8,1.2,.8],col:{back:'#3d5a3a',body:'#7a9a5a',belly:'#f0a030',fin:'#4a6a40',out:'#1a2a18',mark:'#e8862a'},pat:'spots'},
- {id:'perch',name:'Yellow perch',min:.2,max:1.8,depth:[.75,.95],base:4,per:6,fight:0,h:.32,len:40,xp:10,act:[1,1.2,.8],col:{back:'#4a5a22',body:'#d9c040',belly:'#f2e6b0',fin:'#e0702a',out:'#2a2a10',mark:'#4a5418'},pat:'bars'},
- {id:'crappie',name:'Black crappie',min:.3,max:2.4,depth:[.4,.7],base:5,per:7,fight:0,h:.48,len:40,xp:15,act:[1.2,.6,1.6],col:{back:'#3d4a4a',body:'#b8c4b8',belly:'#e8eee6',fin:'#5a6660',out:'#1f2626',mark:'#2f3a36'},pat:'spots'},
- {id:'walleye',name:'Walleye',min:1,max:11,depth:[.82,.97],base:12,per:6,fight:.05,h:.26,len:52,xp:30,act:[1.8,.35,1.8],col:{back:'#5a5126',body:'#b8a24a',belly:'#efe6c4',fin:'#8a7a3a',out:'#2a2410',mark:'#6a5a20'},pat:'spots'},
- {id:'pike',name:'Northern pike',min:2,max:22,depth:[.3,.8],base:15,per:4,fight:.12,h:.19,len:62,xp:30,act:[.9,1.3,.9],col:{back:'#2f4a2a',body:'#5e7d3e',belly:'#e8e8c8',fin:'#9a5a2a',out:'#16220f',mark:'#d8d8a0'},pat:'beans',long:1,teeth:1},
+ {id:'bluegill',name:'Bluegill',min:.2,max:1.4,lf:10.3,depth:[.55,.85],base:3,per:6,fight:.08,h:.56,len:34,xp:10,act:[.8,1.2,.9],col:{back:'#2f4f3a',body:'#5f8a5a',belly:'#e98a3a',fin:'#36513f',out:'#1a2a20',mark:'#3e5f40'},pat:'bars'},
+ {id:'pumpkin',name:'Pumpkinseed',min:.15,max:1.1,lf:10,depth:[.5,.85],base:3,per:7,fight:.06,h:.58,len:32,xp:12,act:[.8,1.2,.8],col:{back:'#3d5a3a',body:'#7a9a5a',belly:'#f0a030',fin:'#4a6a40',out:'#1a2a18',mark:'#e8862a'},pat:'spots'},
+ {id:'perch',name:'Yellow perch',min:.2,max:1.8,lf:12.4,depth:[.75,.95],base:4,per:6,fight:0,h:.32,len:40,xp:10,act:[1,1.2,.8],col:{back:'#4a5a22',body:'#d9c040',belly:'#f2e6b0',fin:'#e0702a',out:'#2a2a10',mark:'#4a5418'},pat:'bars'},
+ {id:'crappie',name:'Black crappie',min:.3,max:2.4,lf:12,depth:[.4,.7],base:5,per:7,fight:0,h:.48,len:40,xp:15,act:[1.2,.6,1.6],col:{back:'#3d4a4a',body:'#b8c4b8',belly:'#e8eee6',fin:'#5a6660',out:'#1f2626',mark:'#2f3a36'},pat:'spots'},
+ {id:'walleye',name:'Walleye',min:1,max:11,lf:13.9,depth:[.82,.97],base:12,per:6,fight:.05,h:.26,len:52,xp:30,act:[1.8,.35,1.8],col:{back:'#5a5126',body:'#b8a24a',belly:'#efe6c4',fin:'#8a7a3a',out:'#2a2410',mark:'#6a5a20'},pat:'spots'},
+ {id:'pike',name:'Northern pike',min:2,max:22,lf:15.3,depth:[.3,.8],base:15,per:4,fight:.12,h:.19,len:62,xp:30,act:[.9,1.3,.9],col:{back:'#2f4a2a',body:'#5e7d3e',belly:'#e8e8c8',fin:'#9a5a2a',out:'#16220f',mark:'#d8d8a0'},pat:'beans',long:1,teeth:1},
  // Musky (Pine Narrows, 2026-12-15): Minnesota's inland musky season closes Nov 30, so through the ice every one goes back.
  // release: no coins, big XP and a photo. Measured in inches (lengthIn). Rare, huge, and they follow and stare.
- {id:'musky',name:'Muskellunge',min:8,max:36,depth:[.35,.8],base:0,per:0,fight:.16,h:.19,len:70,xp:90,act:[1,1.05,1.3],col:{back:'#3e4a30',body:'#a3a070',belly:'#ecead2',fin:'#9a6a3a',out:'#181c10',mark:'#4a4e2c'},pat:'bars',release:1,long:1,teeth:1,where:'Pine Narrows'},
- {id:'laker',name:'Lake trout',min:3,max:30,depth:[.85,.97],base:25,per:5,fight:.1,h:.24,len:58,xp:40,act:[1.3,1,1.1],col:{back:'#3c4a4c',body:'#7a8c84',belly:'#e8ece4',fin:'#c0583a',out:'#1c2424',mark:'#d8e0d4'},pat:'spots',where:'Big Muskeg Lake'},
+ {id:'musky',name:'Muskellunge',min:8,max:44,lf:14.6,depth:[.35,.8],base:0,per:0,fight:.16,h:.19,len:70,xp:90,act:[1,1.05,1.3],col:{back:'#3e4a30',body:'#a3a070',belly:'#ecead2',fin:'#9a6a3a',out:'#181c10',mark:'#4a4e2c'},pat:'bars',release:1,long:1,teeth:1,where:'Pine Narrows'},
+ {id:'laker',name:'Lake trout',min:3,max:30,lf:13.6,depth:[.85,.97],base:25,per:5,fight:.1,h:.24,len:58,xp:40,act:[1.3,1,1.1],col:{back:'#3c4a4c',body:'#7a8c84',belly:'#e8ece4',fin:'#c0583a',out:'#1c2424',mark:'#d8e0d4'},pat:'spots',where:'Big Muskeg Lake'},
 ];
 const SPI=Object.fromEntries(SP.map(s=>[s.id,s]));
 // What lives on each kind of bottom. life = how many fish come through (1 = busy, near 0 = dead water)
@@ -180,12 +180,12 @@ const STRUCT={
 // Pine Narrows (Act 2, 2026-12-15): two basins pinched together by a narrows with current, a river coming in at the
 // east end, a rock reef that tops out shallow in the deep west basin, a cabbage bay, and a dead sand flat.
 const PINE_ST={
- reef:{name:'Rock reef',sp:{walleye:30,perch:24,pike:5,musky:.5},life:1,cap:{walleye:6,musky:24},trophy:{walleye:.02}},
- river:{name:'River mouth',sp:{walleye:22,pike:16,perch:8,musky:1},life:.95,cap:{pike:10,musky:28},trophy:{walleye:.01,pike:.02},current:1},
- narrows:{name:'The narrows',sp:{walleye:20,pike:10,perch:12,crappie:4,musky:1.5},life:.85,cap:{walleye:6,musky:34},trophy:{walleye:.015},current:1},
- weeds:{name:'Cabbage bay',sp:{perch:20,pike:24,crappie:10,bluegill:8,musky:1},life:1,cap:{pike:9,musky:30}},
- edge:{name:'Weed edge',sp:{pike:24,perch:14,walleye:6,musky:1.5},life:.9,cap:{pike:11,musky:32},trophy:{pike:.03}},
- drop:{name:'Basin drop-off',sp:{walleye:22,perch:26,crappie:8,pike:6},life:.9,cap:{walleye:6},trophy:{walleye:.008}},
+ reef:{name:'Rock reef',sp:{walleye:30,perch:24,pike:5,musky:.5},life:1,cap:{walleye:6,pike:8,musky:24},trophy:{walleye:.02,musky:.02}},
+ river:{name:'River mouth',sp:{walleye:22,pike:16,perch:8,musky:1},life:.95,cap:{walleye:6,pike:10,musky:28},trophy:{walleye:.01,pike:.02,musky:.05},current:1},
+ narrows:{name:'The narrows',sp:{walleye:20,pike:10,perch:12,crappie:4,musky:1.5},life:.85,cap:{walleye:6,pike:8,musky:34},trophy:{walleye:.015,musky:.09},current:1},
+ weeds:{name:'Cabbage bay',sp:{perch:20,pike:24,crappie:10,bluegill:8,musky:1},life:1,cap:{pike:9,musky:30},trophy:{musky:.05}},
+ edge:{name:'Weed edge',sp:{pike:24,perch:14,walleye:6,musky:1.5},life:.9,cap:{walleye:6,pike:11,musky:32},trophy:{pike:.03,musky:.09}},
+ drop:{name:'Basin drop-off',sp:{walleye:22,perch:26,crappie:8,pike:6},life:.9,cap:{walleye:6,pike:8},trophy:{walleye:.008}},
  basin:{name:'Main basin',sp:{crappie:30,perch:18,walleye:6},life:.6,cap:{walleye:7}},
  shallow:{name:'Shoreline shallows',sp:{perch:10,pike:4},life:.25,cap:{pike:4,perch:.6}},
  flat:{name:'Sand flat',sp:{perch:1},life:.04,cap:{},school:1}};
@@ -283,12 +283,16 @@ const GOALS=[
  {id:'mu1',name:'Catch and release a musky',xp:250,lake:'pine'},
  {id:'tipmu',name:'A musky on a tip-up',xp:150,lake:'pine'},
  {id:'mu40',name:'Release a 40-inch musky',xp:400,c:200,lake:'pine'},
- {id:'w8',name:'Trophy walleye: 8 lb or more',xp:300,c:150,lake:'pine'},
+ {id:'w8',name:'Trophy walleye: 28 inches or longer',xp:300,c:150,lake:'pine'},
+ {id:'pk40',name:'A 40-inch pike',xp:400,c:200,lake:'pine'},
+ {id:'w30',name:'A 30-inch walleye',xp:500,c:250,lake:'pine'},
+ {id:'mu50',name:'Release a 50-inch musky',xp:800,c:400,lake:'pine'},
 ];
 const RXP=r=>50*(r-1)*r;
 const RANK_UNLOCK={2:'Ultralight rod, 4 lb line, jigs and the windbreak',3:'Flasher, minnows and the tip-up',4:'Rattle spoon',5:'Pine Narrows license, steel leader and sucker minnows',6:'6 lb fluorocarbon',7:'Medium rod and the flip-over shelter',9:'Live sonar'};
-// a musky's length from its weight (a 40-inch musky is about 20 lb)
-const lengthIn=w=>Math.round(14.6*Math.cbrt(w));
+// A fish's length from its weight: weight grows with the cube of length. lf is each species' body shape
+// (long, skinny pike carry less weight per inch). A 30-inch walleye is about 10 lb, a 50-inch musky about 39 lb.
+const lengthIn=(sp,w)=>Math.round(sp.lf*Math.cbrt(w));
 
 /* ================= save ================= */
 // The game was called Hardwater until 2026-12-14. A save under the old key still loads; new saves use the new key.
@@ -450,7 +454,7 @@ const view=()=>S.tier===0?'murk':S.tier===1?'flasher':S.view;
 function pickSp(){const sp=spot(),ws=Object.entries(sp.sp).map(([id,w])=>[SPI[id],w*act(SPI[id])]);let r=Math.random()*ws.reduce((a,x)=>a+x[1],0);for(const [s,w] of ws){r-=w;if(r<=0)return s}return ws[0][0]}
 /* A fish's weight: most come between the species' minimum and the spot's normal cap (skewed small).
    A few spots also roll for a rare trophy above the cap (info.trophy, per species): more likely with big bait,
-   and for walleye at dawn and dusk. The 8 lb walleye is a key to the next lake, so it has to be hunted, not stumbled on. */
+   and for walleye at dawn and dusk. The 28-inch walleye is a key to the next lake, so it has to be hunted, not stumbled on. */
 function fishW(sp,info,mx,ex,big){let w=sp.min+(mx-sp.min)*Math.pow(Math.random(),ex);
  const tp=(info.trophy||{})[sp.id];if(tp){const p=phase(),tm=sp.id==='walleye'?.4+1.6*(p.dawn+p.dusk):1;if(Math.random()<tp*(1+Math.min(1,big))*tm)w=rnd(mx,sp.max*.95)}
  return w}
@@ -698,14 +702,16 @@ function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100
   if(sp.id==='walleye'&&ty==='reef'&&(h<8.5||h>=15.5))gx+=goal('reefw');
   if(sp.id==='walleye'&&(ty==='river'||ty==='narrows'))gx+=goal('curr')}
  if(sp.id==='pike'&&w>=10)gx+=goal('pk10lb');
- if(sp.id==='musky'){gx+=goal('mu1');if(hl)gx+=goal('tipmu');if(lengthIn(w)>=40)gx+=goal('mu40')}
- if(sp.id==='walleye'&&w>=8)gx+=goal('w8');
+ if(sp.id==='musky'){gx+=goal('mu1');if(hl)gx+=goal('tipmu');if(lengthIn(sp,w)>=40)gx+=goal('mu40');if(lengthIn(sp,w)>=50)gx+=goal('mu50')}
+ if(sp.id==='walleye'&&lengthIn(sp,w)>=28)gx+=goal('w8');
+ if(sp.id==='walleye'&&lengthIn(sp,w)>=30)gx+=goal('w30');
+ if(sp.id==='pike'&&lengthIn(sp,w)>=40&&S.lake==='pine')gx+=goal('pk40');
  S.daily._x=(S.daily._x||0)+xp+gx;
  const xg=gainXP(xp+gx);
  fish=fish.filter(x=>x!==f);F=null;mode='pause';holding=false;resetBait();if(hl)tuWalkBack();sfx.catch();save();hud();
  const badge=first?'<span class="badge">New species!</span>':best?'<span class="badge">New personal best!</span>':'';
  const paid=rel?'<p>Released! Musky season is closed in winter, so it\'s a quick photo and back down the hole.</p>':`<p>+${val}<i class="cn"></i>${bonus?` and +${bonus} best bonus`:''}</p>`;
- openM('',`<div class="card">${badge}<canvas id="cc"></canvas><h2>${sp.name}</h2><p class="wt">${rel?`${lengthIn(w)} inches · about ${fmtW(w)}`:fmtW(w)}</p>${paid}<p class="sm">+${xg} XP${dn>2?' · less XP for repeat catches today':''}</p>${hl?'<p class="sm">Caught on the tip-up. You re-bait it and walk back to your hole.</p>':''}<button id="bK">Keep fishing</button></div>`,true);
+ openM('',`<div class="card">${badge}<canvas id="cc"></canvas><h2>${sp.name}</h2><p class="wt">${lengthIn(sp,w)} inches · ${rel?'about ':''}${fmtW(w)}</p>${paid}<p class="sm">+${xg} XP${dn>2?' · less XP for repeat catches today':''}</p>${hl?'<p class="sm">Caught on the tip-up. You re-bait it and walk back to your hole.</p>':''}<button id="bK">Keep fishing</button></div>`,true);
  const spr=fishSprite(sp,sp.len),c=$('cc');c.width=sp.len+12;c.height=Math.max(spr.height+8,Math.round((sp.len+12)*.42));c.getContext('2d').drawImage(spr,6,Math.round((c.height-spr.height)/2));
  $('bK').onclick=closeM}
 function lost(t){const hl=F.hl;fish=fish.filter(x=>x!==F.f);F=null;mode='wait';holding=false;resetBait();sfx.lost();toast(t);
@@ -1131,7 +1137,7 @@ function journal(){const r=rank(),n=caughtTotal();
  h+='<h3>Goals</h3>'+GOALS.filter(gl=>!gl.lake).map(gRow).join('');
  if(S.lic.pine)h+='<h3>Pine Narrows goals</h3>'+GOALS.filter(gl=>gl.lake==='pine').map(gRow).join('');
  h+='<h3>Species</h3>'+SP.map(sp=>{const rr=S.log[sp.id];
-  return `<div class="it j"><canvas data-sp="${sp.id}" class="${rr?'':'dark'}"></canvas><div><b>${rr?sp.name:'???'}</b><p>${rr?(sp.release?`Released ${rr.n} · Best ${lengthIn(rr.best)} in`:`Caught ${rr.n} · Best ${fmtW(rr.best)}`):sp.where?`Lives in ${sp.where}`:'Somewhere in Mill Pond'}</p></div></div>`}).join('');
+  return `<div class="it j"><canvas data-sp="${sp.id}" class="${rr?'':'dark'}"></canvas><div><b>${rr?sp.name:'???'}</b><p>${rr?(sp.release?`Released ${rr.n} · Best ${lengthIn(sp,rr.best)} in`:`Caught ${rr.n} · Best ${lengthIn(sp,rr.best)} in, ${fmtW(rr.best)}`):sp.where?`Lives in ${sp.where}`:'Somewhere in Mill Pond'}</p></div></div>`}).join('');
  openM('Journal',h);
  document.querySelectorAll('#mb canvas[data-sp]').forEach(c=>{const sp=SPI[c.dataset.sp],s=fishSprite(sp,36);c.width=40;c.height=24;c.getContext('2d').drawImage(s,2,Math.round((24-s.height)/2))})}
 
