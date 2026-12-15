@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.15-0619">
+<html lang="en" data-version="2026.12.15-0704">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -560,7 +560,7 @@ function update(dt){
 
 /* ================= fight: tension + hole finale ================= */
 function fight(dt){const Fi=F,pw=Fi.pw;
- if(Fi.fin){Fi.fx+=Fi.fdir*(1.9+pw*1.6)*(1+.3*Math.sin(T*2.7+Fi.fph))*dt;if(Math.abs(Fi.fx)>1){Fi.fx=Math.sign(Fi.fx);Fi.fdir*=-1}Fi.ten+=(.5-Fi.ten)*dt*3;lureD=.02;Fi.f.d=.02;return}
+ if(Fi.fin){Fi.fx+=Fi.fdir*(3.8+pw*3.2)*(1+.3*Math.sin(T*2.7+Fi.fph))*dt;if(Math.abs(Fi.fx)>1){Fi.fx=Math.sign(Fi.fx);Fi.fdir*=-1}Fi.ten+=(.5-Fi.ten)*dt*3;lureD=.02;Fi.f.d=.02;return}
  Fi.mt-=dt;if(Fi.mt<=0){
   if(Fi.mode==='steady'){const r=Math.random();if(r<.4+.3*pw){Fi.mode='warn';Fi.mt=.6;sfx.warn()}else if(r<.75){Fi.mode='charge';Fi.mt=rnd(.7,1.3)}else Fi.mt=rnd(.8,1.5)}
   else if(Fi.mode==='warn'){Fi.mode='run';Fi.mt=rnd(.8,1.6)*(.6+pw)}
@@ -583,7 +583,7 @@ function fight(dt){const Fi=F,pw=Fi.pw;
 }
 /* The hole finale (tightened 2026-12-15, Devin's play-test): the head sweeps a short way either side of the hole, fast and a little uneven.
    A miss can cost you the fish: it shakes off on the ice edge (more often for big fish), or it slides back down for another try. */
-const FIN_PX=26,FIN_WIN=.24;
+const FIN_PX=26,FIN_WIN=.28; // speed doubled again 2026-12-15 (Devin: still too slow); the window widened a touch to keep it fair
 function finaleTap(){const Fi=F;if(Math.abs(Fi.fx)<FIN_WIN*winNow()){land();return}sfx.miss();
  if(Math.random()<.3+.3*Fi.pw){lost('It shook off at the hole!');return}
  Fi.fin=false;Fi.dist=.14;Fi.mode='steady';Fi.mt=1;Fi.ten=.6;toast('Missed the hole! It slid back down.')}
