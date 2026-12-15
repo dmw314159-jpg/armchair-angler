@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.15-0601">
+<html lang="en" data-version="2026.12.15-0619">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -560,7 +560,7 @@ function update(dt){
 
 /* ================= fight: tension + hole finale ================= */
 function fight(dt){const Fi=F,pw=Fi.pw;
- if(Fi.fin){Fi.fx+=Fi.fdir*(.6+pw*.9)*dt;if(Math.abs(Fi.fx)>1){Fi.fx=Math.sign(Fi.fx);Fi.fdir*=-1}Fi.ten+=(.5-Fi.ten)*dt*3;lureD=.02;Fi.f.d=.02;return}
+ if(Fi.fin){Fi.fx+=Fi.fdir*(1.9+pw*1.6)*(1+.3*Math.sin(T*2.7+Fi.fph))*dt;if(Math.abs(Fi.fx)>1){Fi.fx=Math.sign(Fi.fx);Fi.fdir*=-1}Fi.ten+=(.5-Fi.ten)*dt*3;lureD=.02;Fi.f.d=.02;return}
  Fi.mt-=dt;if(Fi.mt<=0){
   if(Fi.mode==='steady'){const r=Math.random();if(r<.4+.3*pw){Fi.mode='warn';Fi.mt=.6;sfx.warn()}else if(r<.75){Fi.mode='charge';Fi.mt=rnd(.7,1.3)}else Fi.mt=rnd(.8,1.5)}
   else if(Fi.mode==='warn'){Fi.mode='run';Fi.mt=rnd(.8,1.6)*(.6+pw)}
@@ -579,9 +579,14 @@ function fight(dt){const Fi=F,pw=Fi.pw;
  if(Fi.ten<.13){Fi.slack+=dt;if(Fi.slack>1.1){lost('Slack line. The hook popped out.');return}}else Fi.slack=Math.max(0,Fi.slack-dt*1.5);
  lureD=LB*Fi.dist;Fi.f.x=Math.sin(T*3)*.03*(Fi.mode==='run'?3:1);Fi.f.d=lureD+.01;
  if(holding){tickT-=dt;if(tickT<=0){sfx.tick();tickT=.09}}
- if(Fi.dist<=0){Fi.fin=true;Fi.fx=-1;Fi.fdir=1;holding=false;toast('At the hole! Line up its head.')}
+ if(Fi.dist<=0){Fi.fin=true;Fi.fx=Math.random()<.5?-1:1;Fi.fdir=-Fi.fx;Fi.fph=rnd(0,6);holding=false;toast('At the hole! Line up its head.')}
 }
-function finaleTap(){const Fi=F;if(Math.abs(Fi.fx)<.14*winNow())land();else{Fi.fin=false;Fi.dist=.14;Fi.mode='steady';Fi.mt=1;Fi.ten=.6;toast('Missed the hole! It slid back down.');sfx.miss()}}
+/* The hole finale (tightened 2026-12-15, Devin's play-test): the head sweeps a short way either side of the hole, fast and a little uneven.
+   A miss can cost you the fish: it shakes off on the ice edge (more often for big fish), or it slides back down for another try. */
+const FIN_PX=26,FIN_WIN=.24;
+function finaleTap(){const Fi=F;if(Math.abs(Fi.fx)<FIN_WIN*winNow()){land();return}sfx.miss();
+ if(Math.random()<.3+.3*Fi.pw){lost('It shook off at the hole!');return}
+ Fi.fin=false;Fi.dist=.14;Fi.mode='steady';Fi.mt=1;Fi.ten=.6;toast('Missed the hole! It slid back down.')}
 
 /* ================= catch, xp, goals, day ================= */
 let toastQ=[],toastOn=false;
@@ -801,11 +806,11 @@ function drawFight(){
   const nx=x0+clamp(F.ten,0,1)*w;P(nx-1,y0-2,3,11,F.ten>sn?'#ff5a5f':'#ffcf4a');
   num(g,Math.max(1,Math.round(F.dist*(F.ft||LAKE)*LB)),x0,y0+11,'#a9c4e4');P(x0+9,y0+15,4,1,'#a9c4e4');
   if(curView()==='murk'&&F.dist<.35){const s=fishSprite(F.f.sp,Math.min(40,F.f.sp.len),false);g.globalAlpha=clamp((.35-F.dist)*3,0,.8);g.drawImage(s,HX-s.width/2+Math.sin(T*3)*6,dy(LB*F.dist)-s.height/2);g.globalAlpha=1}}
- else{const u=upSprite(F.f.sp,Math.min(44,F.f.sp.len)),fx=HX+F.fx*52;
+ else{const u=upSprite(F.f.sp,Math.min(44,F.f.sp.len)),fx=HX+F.fx*FIN_PX;
   g.fillStyle='rgba(4,8,18,.45)';g.fillRect(0,WT,W,u.height+20);
   g.drawImage(u,Math.round(fx-u.width/2),WT+4);for(let y=ICE;y<WT+4;y++)P(HX+(fx-HX)*(y-ICE)/(WT+4-ICE),y,1,1,'#dde8f3');
-  const ok=Math.abs(F.fx)<.14*winNow();P(HX-6,WT-1,13,2,ok?'#4fd06a':'#ffcf4a');
-  const zx=HX-52*.14*winNow();P(zx,WT+u.height+8,52*.28*winNow(),2,'#4fd06a')}}
+  const ok=Math.abs(F.fx)<FIN_WIN*winNow();P(HX-6,WT-1,13,2,ok?'#4fd06a':'#ffcf4a');
+  const zx=HX-FIN_PX*FIN_WIN*winNow();P(zx,WT+u.height+8,FIN_PX*FIN_WIN*2*winNow(),2,'#4fd06a')}}
 // At the tip-up (or hand-lining from it) your flasher and sonar are back at the other hole: you're fishing blind.
 const curView=()=>TU||(F&&F.hl)?'murk':view();
 function drawTipup(){const u=TU,run=u.ph!=='pause',wv=Math.sin(T*(run?14:4))*(run?1.5:.6);
