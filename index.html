@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.15-0704">
+<html lang="en" data-version="2026.12.15-0921">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -776,17 +776,20 @@ function sonarFish(f){const sp=f.sp,L=Math.round(7+15*Math.sqrt(Math.min(f.w,30)
   if(t>.84){const tf=(big?hh*1.15:hh*.7)*tail;for(let y=Math.round(mid-tf);y<=Math.round(mid+tf);y++)sput(x,y,pk*.55)}
   if(big){for(const [a,b] of dors)if(t>=a&&t<=b){const fh=Math.max(1,Math.round(hh*.65*Math.sin(Math.PI*(t-a)/(b-a))+.5));for(let y=1;y<=fh;y++)sput(x,mid-half-y,.46-.05*y)}
    if((t>.56&&t<.68)||(t>.2&&t<.28))sput(x,mid+half+1,.42)}}}
-function drawSonar(){SIB.fill(0);
+/* The static (calmed 2026-12-15, Devin: hard on the eyes): one noise pattern that only partly re-rolls each frame,
+   so the screen shimmers gently instead of boiling, with fewer and softer specks. */
+const SNZ=new Float32Array(W*SNH).map(Math.random);
+function drawSonar(){SIB.fill(0);for(let i=0;i<500;i++)SNZ[(Math.random()*SNZ.length)|0]=Math.random();
  // bottom: a thick hot band that fades down into the mud
- for(let x=0;x<W;x++){const t=sBot(x);for(let y=Math.max(0,t-3);y<SNH;y++){const d=y-t;SIB[y*W+x]=d<0?.3*Math.random():d<5?.82+Math.random()*.18:Math.max(.15,.82-(d-5)*.04)+(Math.random()-.5)*.25}}
+ for(let x=0;x<W;x++){const t=sBot(x);for(let y=Math.max(0,t-3);y<SNH;y++){const d=y-t;const k=y*W+x,z=SNZ[k];SIB[k]=d<0?.3*z:d<5?.82+z*.18:Math.max(.15,.82-(d-5)*.04)+(z-.5)*.2}}
  eachCover(sput);
- const ly=sdy(lureD);for(let y=1;y<ly-2;y++)if(Math.random()<.4){const k=y*W+90;SIB[k]=Math.max(SIB[k],.3)}
+ const ly=sdy(lureD);for(let y=1;y<ly-2;y++){const k=y*W+90;if(SNZ[k]<.4)SIB[k]=Math.max(SIB[k],.3)}
  for(const f of fish)sonarFish(f);
  sput(90,ly,.95);sput(91,ly,.8);
  const D=SIMG.data;
  for(let k=0;k<W*SNH;k++){let v=SIB[k],r=10,gg=34,bb=200;
-  if(v>=.14){v+=Math.random()*.12-.06;for(const c of RAMP)if(v<c[0]){r=c[1];gg=c[2];bb=c[3];break}}
-  else{const s=Math.random();if(s<.12){r=23;gg=63;bb=226}else if(s<.135){r=42;gg=120;bb=240}else if(s<.138){r=51;gg=196;bb=238}}
+  const z=SNZ[k];if(v>=.14){v+=z*.08-.04;for(const c of RAMP)if(v<c[0]){r=c[1];gg=c[2];bb=c[3];break}}
+  else{if(z<.05){r=17;gg=50;bb=214}else if(z<.056){r=32;gg=92;bb=232}}
   D[k*4]=r;D[k*4+1]=gg;D[k*4+2]=bb;D[k*4+3]=255}
  snv.putImageData(SIMG,0,0);
  // depth scale down the left and the bottom depth up top, like a real unit
