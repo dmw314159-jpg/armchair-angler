@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.14-2028">
+<html lang="en" data-version="2026.12.14-2035">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -80,6 +80,7 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 .card p{margin:.2em 0}
 .sm{font-size:.78em;color:var(--dim)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:.6em 0 .2em}
+#mb h4{margin:.8em 0 .2em;font-size:.85em;color:var(--dim)}
 #mb textarea{width:100%;font:12px/1.3 ui-monospace,monospace;background:#0b1222;color:var(--ink);border:2px solid var(--edge);padding:.4em;resize:none;-webkit-user-select:text;user-select:text;word-break:break-all}
 #mb textarea[hidden]{display:none}
 .tabs button{font-size:.75em;min-height:38px;padding:.2em .6em}
@@ -232,7 +233,7 @@ const RANK_UNLOCK={2:'Ultralight rod, 4 lb line, jigs and the windbreak',3:'Flas
 // Dev mode (5 quick taps on the title) plays a separate sandbox save with unlimited coins, so the real game is never touched.
 const DEVKEY='armchair-angler-devmode';let DEV=false;try{DEV=localStorage.getItem(DEVKEY)==='1'}catch(e){}
 const KEY=DEV?'armchair-angler-dev':'armchair-angler-v1',OLD_KEY='hardwater-v1';
-const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null});
+const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null,hints:'auto',holes:0,tuHooks:0});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||(DEV?null:localStorage.getItem(OLD_KEY)));if(s){
  if(!s.v){ // migrate v1 save
@@ -394,7 +395,7 @@ function hook(){const f=biter;biter=null;biteStage='';const d=diffFor(f);
 /* ================= drilling ================= */
 function startDrill(free){mode='drill';drill={n:0,need:devOn('travel')?1:10,free};biter=null;biteStage='';F=null;holding=false}
 function drillTap(){drill.n++;sfx.drill();tickTime(1.2);for(let i=0;i<4;i++)CHIPS.push({x:HX+rnd(-3,3),y:ICE-2,vx:rnd(-30,30),vy:rnd(-40,-15),t:.6});
- if(drill.n>=drill.need){mode='wait';const k=spot().key,p=S.press[k]||(S.press[k]={s:0,h:0});p.h=0;quietT=0;S.needDrill=false;drill=null;fish=[];spawnT=1.5;lastJig=T-6;save();toast('Fresh hole!')}}
+ if(drill.n>=drill.need){mode='wait';const k=spot().key,p=S.press[k]||(S.press[k]={s:0,h:0});p.h=0;quietT=0;S.needDrill=false;S.holes=(S.holes||0)+1;drill=null;fish=[];spawnT=1.5;lastJig=T-6;save();toast('Fresh hole!')}}
 const CHIPS=[];
 
 /* ================= tip-up =================
@@ -438,7 +439,7 @@ function tuUpdate(dt){const u=TU;u.t-=dt;
 function tuTap(){const u=TU,ch=u.ph==='run1'?.2:u.ph==='pause'?.3:u.sp.id==='walleye'?.8:.92;
  if(Math.random()<ch){tuHook();return}
  sfx.miss();tuDone(u.ph==='run1'?'Too soon! You pulled the minnow away from it.':u.ph==='pause'?'It was only turning the minnow. It let go.':'Swing and a miss!')}
-function tuHook(){const u=TU;TU=null;S.tu.flag=null;S.tu.fish=null;
+function tuHook(){const u=TU;TU=null;S.tuHooks=(S.tuHooks||0)+1;S.tu.flag=null;S.tu.fish=null;
  const f={sp:u.sp,w:u.w,x:0,d:.9,state:'hooked',t:0,ph:0,face:1,dur:0};
  F={f,pw:diffFor(f),dist:1,ten:.35,stam:1,mode:'steady',mt:1.2,red:0,slack:0,fin:false,fx:-1,fdir:1,warned:false,hl:1,ft:u.info.ft,info:u.info};
  mode='fight';holding=true;sfx.hook();toast('Fish on! Pull it in hand over hand.')}
@@ -648,17 +649,21 @@ function draw(){
 
 /* ================= HUD + UI ================= */
 let lastHint='';
-function hint(){let h='',cls='';const nov=caughtTotal()<4;
- if(mode==='drill')h=drill.n?`Keep cranking! ${drill.n}/${drill.need}`:'Tap to drill a hole';
- else if(mode==='tipup'){const ph=TU.ph;if(ph==='run1')h='The spool\'s spinning. It\'s running with the minnow...';else if(ph==='pause')h='It stopped. It\'s turning the minnow. Wait...';else{h='It\'s running again! Tap to set the hook!';cls='big'}}
- else if(mode==='fight'){if(F.fin){h='Tap when its head lines up!';cls='big'}else if(F.mode==='warn'){h='Head shake! Let go!';cls='warn'}else if(F.mode==='run')h=holding?'It\'s running! Let go!':'Let it run...';else if(F.mode==='charge')h=F.hl?'It\'s charging! Pull!':'It\'s charging! Reel!';else h=nov||F.hl&&!S.goals.tip1?(F.hl?'Hold to pull line, hand over hand':'Hold to reel'):''}
+/* Word hints. Auto (the default) retires each kind once you've done that thing enough to read it from the picture;
+   Always shows them all; Off shows none. Set in Journal > Settings. */
+const HINT_LEARNED={drill:()=>(S.holes||0)>=4||caughtTotal()>=8,fight:()=>caughtTotal()>=8,jig:()=>caughtTotal()>=8,tip:()=>(S.tuHooks||0)>=2||(!S.tuHooks&&!!S.goals.tip1),advice:()=>caughtTotal()>=20,flag:()=>!!S.goals.tip1};
+const showHint=k=>S.hints==='always'||(S.hints!=='off'&&!HINT_LEARNED[k]());
+function hint(){let h='',cls='';const nov=S.hints==='always'||(S.hints!=='off'&&caughtTotal()<4);
+ if(mode==='drill'){if(showHint('drill'))h=drill.n?`Keep cranking! ${drill.n}/${drill.need}`:'Tap to drill a hole'}
+ else if(mode==='tipup'&&showHint('tip')){const ph=TU.ph;if(ph==='run1')h='The spool\'s spinning. It\'s running with the minnow...';else if(ph==='pause')h='It stopped. It\'s turning the minnow. Wait...';else{h='It\'s running again! Tap to set the hook!';cls='big'}}
+ else if(mode==='fight'&&showHint('fight')){if(F.fin){h='Tap when its head lines up!';cls='big'}else if(F.mode==='warn'){h='Head shake! Let go!';cls='warn'}else if(F.mode==='run')h=holding?'It\'s running! Let go!':'Let it run...';else if(F.mode==='charge')h=F.hl?'It\'s charging! Pull!':'It\'s charging! Reel!';else h=nov||F.hl&&!S.goals.tip1?(F.hl?'Hold to pull line, hand over hand':'Hold to reel'):''}
  else if(mode==='wait'){
   if(biter&&nov){if(biteStage==='bite'){h='BITE! Tap!';cls='big'}else h='Nibble... wait for it'}
   else if(!biter&&nov)h=T-lastJig>5?'Tap to jig the bait':'Jig, then pause. Watch the rod tip.';
-  else if(!biter&&T-lastJig>10)h='Tap to jig';
-  if(!biter&&pressure()<.45&&T-lastJig>2)h='The bite\'s slowing here. Drill a new hole?';
-  else if(!biter&&quietT>75&&T-lastJig<3)h='Dead quiet down there. Time to move?';
-  if(!biter&&S.tu&&S.tu.flag!=null){h='Flag up! Run to your tip-up.';cls='big'}}
+  else if(!biter&&T-lastJig>10&&showHint('jig'))h='Tap to jig';
+  if(!biter&&pressure()<.45&&T-lastJig>2&&showHint('advice'))h='The bite\'s slowing here. Drill a new hole?';
+  else if(!biter&&quietT>75&&T-lastJig<3&&showHint('advice'))h='Dead quiet down there. Time to move?';
+  if(!biter&&S.tu&&S.tu.flag!=null&&showHint('flag')){h='Flag up! Run to your tip-up.';cls='big'}}
  const k=h+cls;if(k!==lastHint){lastHint=k;$('hint').textContent=h;$('hint').className=cls}}
 function hud(){if(DEV){S.coins=99999;if(S.xp<RXP(12))S.xp=RXP(12)}
  const r=rank(),lo=RXP(r),hi=RXP(r+1);
@@ -698,6 +703,7 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
  if(t.dataset.dev){devAct(t.dataset.dev);return}
  if(t.dataset.jt){jTab=t.dataset.jt;journal();return}
  if(t.dataset.sv){saveAct(t.dataset.sv);return}
+ if(t.dataset.hs){S.hints=t.dataset.hs;save();lastHint='';journal();return}
  const k=t.dataset.k,id=t.dataset.id;if(!k)return;
  if(k==='use'){S[t.dataset.c]=id;save();hud();shop();return}
  const lists={bait:[BAITS,'baits','bait'],lure:[LURES,'lures','lure'],rod:[RODS,'rods','rod'],line:[LINES,'lines','line'],shelter:[SHELTER,'shelters','shelter']};
@@ -770,14 +776,15 @@ const saveCode=()=>'AA1-'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
 function readCode(t){t=(t||'').replace(/\s+/g,'');if(!t.startsWith('AA1-'))return null;
  try{const s=JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));return s&&typeof s==='object'&&typeof s.xp==='number'&&s.log?s:null}catch(e){return null}}
 let pendingLoad=null;
-function saveTab(){const who=DEV?'this dev sandbox':'this copy of the game';
- return `<p class="sm" style="margin:.6em 0 0">Your progress is saved in ${who} only. To move it, copy your save here, then load it in the other copy (the home-screen app, the Claude test copy, or a new phone).</p>
- <h3>Copy my save</h3><div class="tabs"><button data-sv="copy">Copy my save</button></div><textarea id="svOut" readonly rows="3" hidden></textarea><p class="sm" id="svMsg"></p>
- <h3>Load a save</h3><p class="sm">Paste a save code below. It replaces the game in ${who}.</p><textarea id="svIn" rows="3" placeholder="AA1-..."></textarea>
+function saveTab(){const who=DEV?'this dev sandbox':'this copy of the game',hs=S.hints||'auto';
+ return `<h3>Word hints</h3><p class="sm">The words in the middle of the screen. Auto drops each one once you've done that thing a few times.</p><div class="tabs">${[['auto','Auto'],['always','Always'],['off','Off']].map(([k,n])=>`<button data-hs="${k}" aria-pressed="${k===hs}">${n}</button>`).join('')}</div>
+ <h3>Move my save</h3><p class="sm" style="margin:.3em 0 0">Your progress is saved in ${who} only. To move it, copy your save here, then load it in the other copy (the home-screen app, the Claude test copy, or a new phone).</p>
+ <h4>Copy my save</h4><div class="tabs"><button data-sv="copy">Copy my save</button></div><textarea id="svOut" readonly rows="3" hidden></textarea><p class="sm" id="svMsg"></p>
+ <h4>Load a save</h4><p class="sm">Paste a save code below. It replaces the game in ${who}.</p><textarea id="svIn" rows="3" placeholder="AA1-..."></textarea>
  <div class="tabs"><button data-sv="check">Load it</button></div><div id="svOk"></div>`}
 function saveAct(a){const out=$('svOut'),msg=$('svMsg');
  if(a==='copy'){const code=saveCode();out.value=code;out.hidden=false;out.focus();out.select();
-  const done=()=>{msg.textContent='Copied. Now open the other copy of the game: Journal, Save, Load a save, paste.'};
+  const done=()=>{msg.textContent='Copied. Now open the other copy of the game: Journal, Settings, Load a save, paste.'};
   try{navigator.clipboard.writeText(code).then(done,()=>{msg.textContent='Your phone blocked the copy button. Press and hold the code above, Select All, then Copy.'})}catch(e){msg.textContent='Press and hold the code above, Select All, then Copy.'}}
  else if(a==='check'){const s=readCode($('svIn').value);pendingLoad=s;
   if(!s){$('svOk').innerHTML='<p class="sm">That isn\'t an Armchair Angler save code. It starts with AA1- and is one long line.</p>';return}
@@ -786,7 +793,7 @@ function saveAct(a){const out=$('svOut'),msg=$('svMsg');
  else if(a==='load'&&pendingLoad){try{localStorage.setItem(KEY,JSON.stringify(Object.assign(fresh(),pendingLoad)))}catch(e){toast('Could not save on this device');return}location.reload()}}
 function journal(){const r=rank(),n=caughtTotal();
  let h=`<p style="margin:.4em 0 0">Rank ${r} · ${S.xp} / ${RXP(r+1)} XP to rank ${r+1}</p><p class="sm">${n} fish caught · Day ${S.day}${RANK_UNLOCK[r+1]?` · Next rank unlocks: ${RANK_UNLOCK[r+1]}`:''}</p>`;
- h+=`<div class="tabs">${[['goals','Goals + fish'],['rules','Rule book'],['save','Save']].map(([k,t])=>`<button data-jt="${k}" aria-pressed="${k===jTab}">${t}</button>`).join('')}</div>`;
+ h+=`<div class="tabs">${[['goals','Goals + fish'],['rules','Rule book'],['save','Settings']].map(([k,t])=>`<button data-jt="${k}" aria-pressed="${k===jTab}">${t}</button>`).join('')}</div>`;
  if(jTab==='save'){openM('Journal',h+saveTab());return}
  if(jTab==='rules'){h+='<h3>Rules of the ice</h3>'+RULES.map(([a,b])=>row(a,b,'')).join('')+'<h3>Mill Pond notes</h3>'+POND.map(([a,k,b])=>row(`${a} · ${k}`,b,'')).join('');openM('Journal',h);return}
  h+='<h3>Goals</h3>'+GOALS.map(gl=>`<div class="goal${S.goals[gl.id]?'':' no'}"><b>${S.goals[gl.id]?'✓':'·'}</b><span>${esc(gl.name)}</span><span class="x">${gl.xp} XP${gl.c?` · ${gl.c}c`:''}</span></div>`).join('');
