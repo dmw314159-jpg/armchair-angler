@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.14-2035">
+<html lang="en" data-version="2026.12.14-2041">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -17,9 +17,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* Pixelify Sans draws its 5 with a curved top that reads as an S or a backwards 2 at phone size, so the 5 alone comes
-   from Tiny5 (also an open-licence Google pixel font). Just that one character is embedded here (856 bytes), so it works offline. */
-@font-face{font-family:'AA Five';src:url(data:font/woff2;base64,d09GMgABAAAAAANYAA8AAAAAByQAAAL/AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGx4cOgZgP1NUQVSBIAA8EQgKghyCRgsKAAE2AiQDEAQgBYUqByAMBxs8BsgEnv+fK+/7SWYBKEsMBbeYBcCZgiShyrqnEmh8y6oO6HhSlP+5pq7y+Sz/Ag9sb0qXi047W7bIeICzSAyCgaZZbc4e+qQm4DlR0noDAngTW+6QlraeETzRyX22faBmrBWZ3cDzKePrS8uYk3vri5gz69YC5uL45jImcUBph67m5CoGqKwAtvNEkwac4hwxNV2fcNhN8u1Pb29T0ak2cWNSqjn1NDlQjCHXx/UUygkoGCLHEwf20AO9BbUzM7vp7Ut3pjZnRZCh/r4W0VBNPa0toqN1dY6MiIE+tzm+KEkY9NBACRnE4ouGgZLkhCOCjqAktue1m6HCKpnEMuXQfBPIVb96PONUI/FQNGPMUHtGNHbdQNyklCfilLe/2C8JlMk12yaAzyCeAVkDBTOI/ZVkGqc9QuAwLpd4u1wiLpf4uFz2Kg3sDpOENDSQjODmJJUGqs1VWOl0zzndYxy3Q+Bwn7jiUgIFpUKCq1BwFQmntFli0ygYRgY22uFKDHI0543V8yvnO+JDTjhnx5U8P/A7c2o0oOa3p7aexe8f7kaIzv//Tv5jOB28atTzN717W/07scVw6jR+XWsnbbd6MMQ+rhPIpjv2SZKCbMeCeBemV/eqk9ek6gaCtxSAwl+SQKOAH6ATzXumwX3KdHDvqP0pY9kiSPoyARC8OQsawbSBjjc1YOBLAf4tOFMAifgTDkn44m1NLm/BECssMc4ynWyWzy8yxyQtWEwzzhaLbNLHCuuE6iJdzFXITSzWaWIxbjFlwLpV7ppiGYsNNjgjmFOHZjmDxRwzzLZwtftW2aCKfPJZYRWLZaZZKZ2bjvFefQOLPJfVGUaYA3KPUnIZwsJDqo+zzukQ4hvMqb5rUkQeBRRQTjdm9s3/azVNFHGKNqrND2n1UezNgaf3WE8Md61fQBFlmPFZrFNfCIcGWGeFeSwmifFGtvjAE9y8gUkGN/YZpltn2WKCPCafUz2fdub4xRN25/M2P+rGnvnPIv7Y5G9jaEO/L/bFe/olAA==) format('woff2');unicode-range:U+35;font-display:block}
+/* Pixelify Sans draws its 5 with a curved top that reads as an S at phone size, and its bold 2 closes up into an 8, so those two digits come
+   from Tiny5 (also an open-licence Google pixel font). Just those two characters are embedded here (888 bytes), so it works offline. */
+@font-face{font-family:'AA Five';src:url(data:font/woff2;base64,d09GMgABAAAAAAN4AA8AAAAAB3gAAAMeAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGx4cOgZgP1NUQVSBIABEEQgKgmSDDgsMAAE2AiQDFAQgBYUqByAMBxuQBsgEnv/Xqfd9SQ4AKcQOILS8BWVI2HZpql0YaZgIpp6OQN5bnroBnZ0m0t+vtXqm06+ph3ZzNe2+FX1n9k8U0+SSKJVEpi0bEhAi0ykFW7Q1i/W1L7WxsfIIAkSTq2vI8Oj0fiLRUeu27XEZUruiGPh5yZJvcwtz5YRvA9Pts9YxN5YCW5jMK6U0dOWVixiglAXYwdcB6ScowQTePPcJhz0o3/5EPh1sPDAqYUxatGA1xxwoFpHLyQkKFQQKBvETiQMl1Ts4jDrm9gQ6+6fHVgMeEWTv3OywaKjB6ZFh0dEmJ/bvFwPdG1jakCIMpumnmQpyiUXDQEnxgLuCjpYUBh9rv2JFGz7JZVXVuuaQiw31OANVAklFq82YKjkVEklk8qZJIy0TxX0O2V/sd/ZLHmseFsS2SfgphofRwqREkpJUqQiYO+HA+x62nbiPUEiiQyGRUEhiQiF7vK44+hQh/f0UI4R5eaWfC1oVrWM4C8NJlrAqUMMvq5QVUeDKsLAqClbFAiVoElnj0LhR2M0tvkiNVu12w+OHI8i+UoNFwzuj31DBrfYKecHU6yt57op//Hshoft3pLbmt/n+4W4Gnf3/7+R/jKCDtcttJ34rf+jfSVuMoI7ZMLTg0A6rGS6rbUgMEpflce62AGKD/STeSa7pUcrwknT+IkK0OCOKeCmKaDj5EdHJ5r3RsD41Oqw3wvG0spUhEMsyhWE0hxHRSGY0ohNNd8QgFiccLyxBpJB40iNFxBKtFG/t39vLNpssscUEAZbYwMsKw1i4WOIIGwSYZRsfY32DSbxGYQALH4NsEIvVGqQjutYqW1j48XOIjKt6Hg5h4cWNJwDlvraDn07qqWebHSy2cLGtY6BliGz6sahrc93NfrwoPEELtezFAkmbS/g4KIH48ZaFQ/1+HU6ctPFLmZey/2sXgzRygFG66r8mcImjDAkfn8A3MGg70UkjrZjEg/W6JEFvHh/brGGxwiQDHJkOGODbfkwqpkZxT/RJD0dYpo6VZdqsZwzv9MKAK/XT9nihHaXyGmQeAfYEutY8eF/ss/f0cwAA) format('woff2');unicode-range:U+32,U+35;font-display:block}
 :root{color-scheme:dark;--bg:#0b1222;--ink:#eef4fb;--gold:#ffcf4a;--edge:#070b16;--panel:#14213d;--dim:#a9b8d4}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.3 'AA Five','Pixelify Sans',system-ui,sans-serif;font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -78,6 +78,9 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 .wt{font-size:1.6em;font-weight:700;margin:.05em 0 .2em}
 .card button,.wide{margin-top:.6em;width:100%;font-weight:700}
 .card p{margin:.2em 0}
+.scene canvas{aspect-ratio:3/2;box-shadow:0 0 0 2px var(--edge)}
+#scLine{min-height:2.6em;color:var(--dim)}
+.card button.wait{opacity:.35}
 .sm{font-size:.78em;color:var(--dim)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:.6em 0 .2em}
 #mb h4{margin:.8em 0 .2em;font-size:.85em;color:var(--dim)}
@@ -552,11 +555,55 @@ function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100
 function lost(t){const hl=F.hl;fish=fish.filter(x=>x!==F.f);F=null;mode='wait';holding=false;lureD=LB;jigOff=0;sfx.lost();toast(t);
  if(hl){tuWalkBack();toast('You re-bait the tip-up and walk back to your hole.')}}
 const fmtW=w=>{let lb=Math.floor(w),oz=Math.round((w-lb)*16);if(oz===16){lb++;oz=0}return lb?`${lb} lb ${oz} oz`:`${oz} oz`};
-function warmUp(){mode='pause';S.cold=0;tickTime(60);save();
- openM('',`<div class="card"><h2>Too cold!</h2><p>Your fingers are numb. You walk back to the truck and warm up for an hour.</p><p class="sm">A windbreak or shelter keeps you out longer.</p><button id="bK">Back to the ice</button></div>`,true);$('bK').onclick=closeM}
+function warmUp(){mode='pause';const from=S.time;S.cold=0;tickTime(60);save();
+ playScene('warm',{title:'Too cold!',from,to:from+60,dur:4.2,btn:'Back to the ice',foot:'A windbreak or shelter keeps you out longer.',
+  lines:[[0,'Fingers numb. Back to the truck...'],[.25,'Heater cranking.'],[.55,'Coffee from the thermos.'],[.85,'Warm again.']],done:closeM})}
 function endDay(){mode='pause';const d=S.daily;
  openM('',`<div class="card"><h2>Day ${S.day} is over</h2><p>The sun's down on Mill Pond.</p><p class="wt">${d._n||0} fish</p><p>+${d._c||0}<i class="cn"></i> · +${Math.round(d._x||0)} XP</p>${S.bait==='minnow'?'<p class="sm">Your minnows won\'t keep overnight.</p>':''}${S.tu?'<p class="sm">You pull your tip-up for the night.</p>':''}<button id="bK">Sleep until dawn</button></div>`,true);
- $('bK').onclick=()=>{S.tu=null;TU=null;S.day++;S.time=360;S.cold=0;S.daily={};for(const p of Object.values(S.press)){p.s=0;p.h=Math.max(0,p.h-4)}if(S.bait==='minnow')S.bait='wax';fish=[];save();closeM();toast(`Day ${S.day}. Dawn bite is on!`)}}
+ $('bK').onclick=()=>{S.tu=null;TU=null;S.day++;S.time=360;S.cold=0;S.daily={};for(const p of Object.values(S.press)){p.s=0;p.h=Math.max(0,p.h-4)}if(S.bait==='minnow')S.bait='wax';fish=[];save();
+  playScene('night',{title:'Overnight',from:1080,to:1800,dur:5.5,btn:`Start day ${S.day}`,
+   lines:[[0,'Dusk settles over Mill Pond.'],[.2,'Lights out in the ice house.'],[.45,'The ice booms in the cold.'],[.62,'Stars over the pond...'],[.84,`First light. Day ${S.day}.`]],
+   done:()=>{closeM();toast(`Day ${S.day}. Dawn bite is on!`)}})}}
+
+/* In-between scenes: a few seconds of pixel art with the clock running, so warming up and sleeping feel like time
+   passing instead of an instant jump. The game state has already moved on; the scene only shows it. */
+let SC=null;
+function playScene(kind,o){openM('',`<div class="card scene"><h2>${o.title}</h2><canvas id="scv" width="120" height="80"></canvas><p class="wt" id="scClock"></p><p id="scLine"> </p>${o.foot?`<p class="sm">${o.foot}</p>`:''}<button id="bK" class="wait" disabled>${o.btn}</button></div>`,true);
+ SC=Object.assign({kind,t:0,line:''},o);$('bK').onclick=()=>{if(SC&&SC.t<SC.dur)return;SC=null;o.done()};sceneTick(0)}
+function sceneTick(dt){const sc=SC,cv2=$('scv');if(!sc||!cv2){SC=null;return}sc.t+=dt;const p=Math.min(1,sc.t/sc.dur);
+ $('scClock').textContent=fmtT((sc.from+(sc.to-sc.from)*p)%1440);
+ let ln='';for(const [a,s] of sc.lines)if(p>=a)ln=s;if(ln!==sc.line){sc.line=ln;$('scLine').textContent=ln}
+ if(p>=1&&$('bK').disabled){$('bK').disabled=false;$('bK').classList.remove('wait')}
+ const c=cv2.getContext('2d');(sc.kind==='warm'?drawWarm:drawNight)(c,p,sc.t)}
+const mixC=(a,b,k)=>{const h=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),x=h(a),y=h(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*clamp(k,0,1)).toString(16).padStart(2,'0')).join('')};
+function bandSky(c,top,bot,h){for(let i=0;i<8;i++){c.fillStyle=mixC(top,bot,i/7);c.fillRect(0,Math.floor(i*h/8),120,Math.ceil(h/8)+1)}}
+const PX=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)};
+function drawWarm(c,p,t){const hr=(SC.from+60*p)/60,dusk=clamp((hr-15.5)/2,0,1);
+ bandSky(c,mixC('#7fb0de','#3a3f78',dusk),mixC('#d4e6f5','#e9a070',dusk),52);
+ for(let x=0;x<120;x+=6){const h=4+((x*7)%5);PX(c,x,48-h,6,h+2,'#3b5560')}
+ PX(c,0,50,120,30,'#e8f0f8');PX(c,0,50,120,1,'#ffffff');PX(c,0,72,120,8,'#d3dfec');
+ // pickup truck
+ PX(c,28,47,30,11,'#9a2e2e');PX(c,28,47,30,2,'#b84444');PX(c,58,38,22,20,'#9a2e2e');PX(c,58,38,22,2,'#b84444');PX(c,80,47,12,11,'#9a2e2e');PX(c,90,49,3,4,'#ffe9a6');
+ PX(c,26,56,68,3,'#5a5f66');const glow=.85+.15*Math.sin(t*9);PX(c,62,41,15,8,mixC('#c98a3a','#ffd98a',glow));PX(c,66,43,5,6,'#3a2a20');PX(c,67,42,3,2,'#3a2a20');
+ for(const wx of [34,76]){PX(c,wx,55,11,9,'#1c1f24');PX(c,wx+3,58,5,3,'#8a9099')}
+ // exhaust puffs drifting up and away
+ for(let i=0;i<6;i++){const k=((t*.7+i/6)%1),s=2+Math.floor(k*4);c.globalAlpha=.8*(1-k);PX(c,24-k*14-s/2,56-k*24,s,s,'#dfe5ec')}c.globalAlpha=1;
+ // thermometer filling from blue to red
+ PX(c,104,14,7,50,'#0b1222');PX(c,105,15,5,48,'#eef4fb');const f=Math.round(4+40*p);PX(c,106,62-f,3,f,mixC('#4a8ee0','#e04a4a',p));PX(c,103,62,9,8,'#0b1222');PX(c,104,63,7,6,mixC('#4a8ee0','#e04a4a',p))}
+function drawNight(c,p,t){const night=p<.2?p/.2:p>.8?1-(p-.8)/.2:1,dawn=clamp((p-.8)/.2,0,1);
+ const top=p<.5?mixC('#3a3f78','#0b1230',night):mixC('#5a86c4','#0b1230',night),bot=p<.5?mixC('#e9a070','#1b2b52',night):mixC('#f2b27a','#1b2b52',night);bandSky(c,top,bot,52);
+ if(night>.2){c.globalAlpha=night;for(let i=0;i<22;i++){const sx=(i*53)%118+1,sy=(i*29)%44+2;PX(c,sx,sy,1,1,Math.sin(t*3+i)>.6?'#ffffff':'#a9b8d4')}c.globalAlpha=1}
+ if(p>.08&&p<.9){const q=(p-.08)/.82;PX(c,6+100*q,34-26*Math.sin(Math.PI*q),5,5,'#ffe9a6')}
+ if(dawn>0){const sy=50-22*dawn;PX(c,82,sy,8,8,'#ffcf4a');PX(c,80,sy+2,12,4,'#ffcf4a')}
+ PX(c,0,48,120,4,mixC('#2c3e58','#0e1830',night));for(let x=0;x<120;x+=6){const h=3+((x*5)%4);PX(c,x,48-h,6,h,mixC('#2c3e58','#0e1830',night))}
+ PX(c,0,52,120,28,mixC('#dfe9f5','#4a5878',night));PX(c,0,52,120,1,mixC('#ffffff','#6a7898',night));
+ // the ice boom: a crack flashes across the ice
+ if(p>.45&&p<.55){const a=1-Math.abs(p-.5)/.05;c.globalAlpha=a;let y=66;for(let x=0;x<120;x+=4){y+=((x*13)%5)-2;PX(c,x,y,4,1,'#eef4fb')}c.globalAlpha=1}
+ // ice house: window light goes out, stovepipe smoke, then Zs
+ const wall=mixC('#8a5a2b','#3a2614',night*.8);PX(c,40,38,22,18,wall);PX(c,38,36,26,3,mixC('#5e3a1a','#24160a',night*.8));PX(c,42,33,18,3,mixC('#5e3a1a','#24160a',night*.8));
+ PX(c,57,28,2,6,'#2a2a2a');PX(c,44,45,5,11,mixC('#5e3a1a','#24160a',night));PX(c,52,42,6,5,p<.22||p>.86?'#ffd98a':'#1b2233');
+ for(let i=0;i<4;i++){const k=(t*.5+i/4)%1;c.globalAlpha=.6*(1-k);PX(c,57+k*8,27-k*16,2+k*3,2+k*3,'#c8d0dc')}c.globalAlpha=1;
+ if(p>.22&&p<.82)for(let i=0;i<3;i++){const k=(t*.45+i/3)%1;c.globalAlpha=1-k;const zx=60+k*14,zy=34-k*18;PX(c,zx,zy,4,1,'#eef4fb');PX(c,zx+2,zy+1,1,1,'#eef4fb');PX(c,zx+1,zy+2,1,1,'#eef4fb');PX(c,zx,zy+3,4,1,'#eef4fb')}c.globalAlpha=1}
 
 /* ================= draw ================= */
 function drawSky(){const p=phase();g.drawImage(SKY.day,0,0);
@@ -845,6 +892,7 @@ hud();
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(mode==='wait'||mode==='fight'||mode==='drill'||mode==='tipup')update(dt);else{for(const s of SNOW){s.y+=s.v*dt;if(s.y>ICE){s.y=-2;s.x=rnd(0,W)}}}
+ if(SC)sceneTick(dt);
  draw();hint();hudTick();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 }
