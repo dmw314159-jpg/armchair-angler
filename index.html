@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.15-2030">
+<html lang="en" data-version="2026.12.15-2247">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -446,6 +446,30 @@ let mode='title',T=0,lastJig=-9,taps=[],jigOff=0,lift=0,bend=0,lureD=LB,rodTrem=
 // liftD and hop are fractions of the depth, like lureD. lastMove = last jig or lift (what draws fish in).
 let liftD=0,hop=0,pressT=-1,lifting=false,dropping=false,liftFrom=0,stillT=0,lastMove=-9,BUBS=[];
 const resetBait=()=>{liftD=0;hop=0;pressT=-1;lifting=false;dropping=false;jigOff=0;lureD=LB};
+/* What you SEE of the bait, the line and a hooked fish (2026-12-15). Looks only: the game logic never reads any of this.
+   vD follows lureD and vTip follows the rod tip's lift on a spring, so a lift, a drop and a jig start and stop softly instead of
+   snapping. EASE is how tight the spring is: 22 trails the real bait by about a tenth of a second. Higher = snappier.
+   In a fight, vX is how far the fish has swum to one side of the hole (screen pixels) and vFace which way it points (-1 to 1). */
+const EASE=22,SWAY=24; // SWAY: the widest swing in pixels, for a big fish far down
+let vD=LB,vDv=0,vTip=0,vTipv=0,vX=0,vXv=0,vFace=1,vSide=1,vMode='',vF=null;
+// a spring that settles without bouncing. Exact for any frame length, so it looks the same at 30 and 60 frames a second
+const spring=(x,v,to,w,dt)=>{const e=Math.exp(-w*dt),d=x-to,c=v+w*d;return [to+(d+c*dt)*e,(v-w*c*dt)*e]};
+function viewTick(dt){
+ const fight=F&&(mode==='fight'||mode==='pause');
+ if(mode==='drill'||mode==='title'){vD=lureD;vDv=0}
+ [vD,vDv]=spring(vD,vDv,lureD,EASE+22*Math.min(1,hop*LAKE*2),dt); // tighter during a jig, so the hop still pops
+ [vTip,vTipv]=spring(vTip,vTipv,lift*7+Math.min(12,liftD*LAKE*1.5),EASE*1.2,dt);
+ if(!fight){vF=null;[vX,vXv]=spring(vX,vXv,0,10,dt);return}
+ if(mode==='pause')return;
+ if(vF!==F){vF=F;vMode='';vSide=hash(F.f.w*91,T)<.5?-1:1;vX=sxF(F.f.x)-SCX;vXv=0;vFace=vSide}
+ // it picks a side for each run, swings back under the hole when you gain line, and shakes its head before it goes
+ if(F.mode!==vMode){if(F.mode==='run'||vMode==='run')vSide=-vSide;vMode=F.mode}
+ const pw=.45+.55*F.pw,room=F.fin?0:clamp(.12+F.dist*1.1,0,1)*(.55+.45*F.stam);
+ const to=F.mode==='run'?vSide*(.75+.25*Math.sin(T*2.1)):F.mode==='charge'?vSide*.15:Math.sin(T*1.5+F.f.w)*.45;
+ [vX,vXv]=spring(vX,vXv,to*SWAY*pw*room,F.mode==='run'?3.6:2.8,dt);
+ const way=Math.abs(vXv)>2?Math.sign(vXv):Math.sign(vFace)||1;vFace+=clamp(way-vFace,-dt*7,dt*7)}
+// where the hooked fish is drawn, side to side (a little head shake on top of the swing)
+const fishX=()=>vX+(F&&F.mode==='warn'&&!F.fin?Math.sin(T*38)*1.3:0);
 let fish=[],spawnT=2,biter=null,biteStage='',biteT=0,F=null,tickT=0,holding=false,drill=null,TU=null;
 const MOTE=Array.from({length:26},()=>({x:rnd(0,W),y:rnd(WT,H),v:rnd(1,3)}));
 const SNOW=Array.from({length:70},()=>({x:rnd(0,W),y:rnd(0,ICE),v:rnd(8,20),s:Math.random()<.2?2:1}));
@@ -772,16 +796,19 @@ function drawSky(){const p=phase();g.drawImage(SKY.day,0,0);
  if(p.dawn>0){g.globalAlpha=p.dawn;g.drawImage(SKY.dawn,0,0)}if(p.dusk>0){g.globalAlpha=p.dusk;g.drawImage(SKY.dusk,0,0)}g.globalAlpha=1;
  const t=clamp((hr()-6)/12,0,1),sx=20+t*140,sy=124-Math.sin(Math.PI*t)*92,core=p.day>.5?'#fffbe8':'#fff0c8',glow=p.day>.5?'#fff4c0':'#ffd8a0';
  for(let y=-12;y<=12;y++)for(let x=-12;x<=12;x++){const d=Math.hypot(x,y),X=(sx+x)|0,Y=(sy+y)|0;if(Y>=HZ)continue;if(d<7)P(X,Y,1,1,core);else if(d<12&&bay(X,Y)<(12-d)/6)P(X,Y,1,1,glow)}}
+// the line leans across the hole toward the fish, and never leaves it
+const holeX=()=>F&&F.fin?0:clamp(vX*.14,-4,4);
+function holeLine(){const a=holeX(),b=a*1.3;for(let y=ICE;y<WT;y++)P(Math.round(HX+a+(b-a)*(y-ICE)/(WT-ICE)),y,1,1,'#b9cfe4')}
 function drawRod(){
  const p0x=75,p0y=129,bx=HX,by=97,dirx=bx-p0x,diry=by-p0y,cx=p0x+dirx*.55,cy=p0y+diry*.55;
- const tx=bx-bend*4+rodTrem*.3,ty=by-lift*7-Math.min(12,liftD*LAKE*1.5)+bend*21+rodTrem;
+ const tx=bx-bend*4+rodTrem*.3+vX*.12,ty=by-vTip+bend*21+rodTrem;
  for(let i=0;i<=100;i++){const t=i/100,u=1-t,x=u*u*p0x+2*u*t*cx+t*t*tx,y=u*u*p0y+2*u*t*cy+t*t*ty;const node=(t*7)%1<.07;
   const rc=S.rod==='cane'?(node?'#8a6424':'#d6ad55'):(t<.25?'#2a2a2a':'#c8323c');P(x,y,1,1,rc);if(t<.45)P(x,y+1,1,1,S.rod==='cane'?'#a07a34':'#7a1a22')}
  if(S.rod!=='cane'){P(p0x+4,p0y-1,3,3,'#9aa3b0');P(p0x+5,p0y,1,1,'#4a5160')}
  const lc=mode==='fight'&&!F.fin&&F.ten>line().snap-.04?'#ff5a5f':mode==='fight'&&F&&F.ten<.15?'#8aa0bc':'#dde8f3';
- const sag=mode==='fight'&&F&&F.ten<.2?5:mode==='wait'&&biteStage==='slack'?4:0,ex=HX,ey=ICE-1,n=Math.ceil(Math.hypot(ex-tx,ey-ty));
+ const sag=mode==='fight'&&F&&F.ten<.2?5:mode==='wait'&&biteStage==='slack'?4:0,ex=HX+holeX(),ey=ICE-1,n=Math.ceil(Math.hypot(ex-tx,ey-ty));
  for(let i=0;i<=n;i++){const t=i/n;P(tx+(ex-tx)*t+Math.sin(t*Math.PI)*sag,ty+(ey-ty)*t,1,1,lc)}
- for(let y=ICE;y<WT;y++)P(HX,y,1,1,'#b9cfe4');
+ holeLine();
  if(mode==='wait'&&biter&&(biteStage==='bite'||biteStage==='slack')&&(T*8|0)%2){P(HX-5,ICE-3,1,1,'#cfe6ff');P(HX+5,ICE-3,1,1,'#cfe6ff');P(HX-3,ICE-5,1,1,'#ffffff');P(HX+3,ICE-5,1,1,'#ffffff')}
  if(mode==='fight'&&F.mode==='warn'&&!F.fin&&(T*8|0)%2){P(tx-1,ty-10,3,6,'#ff3b30');P(tx-1,ty-3,3,2,'#ff3b30')}
 }
@@ -790,7 +817,7 @@ function drawAuger(){const up=(drill.n%2)?1:0;P(HX,96,1,ICE-96+Math.min(8,drill.
  const p=drill.n/drill.need;P(HX-14,86,28,4,'#070b16');P(HX-13,87,26*p,2,'#ffcf4a');
  P(HX-6,ICE,13,WT-ICE,'#a9d2f0');P(HX-6,ICE,13,Math.round((WT-ICE)*p),'#123459');
  for(const c of CHIPS)P(c.x,c.y,1,1,'#ffffff')}
-function drawMurk(){for(const m of MOTE)P(m.x,m.y,1,1,'#2d5a86');const ly=dy(lureD)|0;for(let y=WT;y<ly;y++){const a=1-(y-WT)/48;if(bay(HX,y)<a)P(HX,y,1,1,'#a8c4de')}}
+function drawMurk(){for(const m of MOTE)P(m.x,m.y,1,1,'#2d5a86');const ly=dy(vD)|0,x0=holeX()*1.3,x1=F?fishX():0;for(let y=WT;y<ly;y++){const a=1-(y-WT)/48,X=Math.round(HX+x0+(x1-x0)*(y-WT)/Math.max(1,ly-WT));if(bay(X,y)<a)P(X,y,1,1,'#a8c4de')}}
 /* ---- cover at each spot (2026-12-14): weeds, timber, junk, rocks, dock posts. Seeded by the spot, so it looks the same every visit.
    Drawn in sonar pixels (180 x 168, the hole at x SCX = 124). Built in "lab pixels" (4 per foot) and scaled by k. ---- */
 const COVERS={dock:['dock','dock','brush'],weeds:['cabbage','coontail','cabbage'],edge:['edge','edge','fallen'],drop:['rockpile','boulder','fallen','scatter'],
@@ -845,11 +872,11 @@ function drawFlasher(){g.drawImage(FL,0,WT);
   const cv=Math.max(CS[i],(CS[i-1]||0)*.85,(CS[i+1]||0)*.85);
   if(d<.04)v=Math.random()*.5;
   if(d>=1&&d<1.1)v=1;else if(d>=1.1&&d<1.18)v=.2+.5*Math.random();
-  v=Math.max(v,cv,.58*Math.exp(-(((d-lureD)/.012)**2)));
-  for(const f of fish){const cone=.08+.2*f.d,ax=Math.abs(f.x);if(ax<cone){const st=(.3+.6*Math.min(1,Math.sqrt(f.w/10)))*(1-ax/cone*.4),wd=.008+.006*Math.sqrt(f.w);v=Math.max(v,st*Math.exp(-(((d-f.d)/wd)**2)))}}
+  v=Math.max(v,cv,.58*Math.exp(-(((d-vD)/.012)**2)));
+  for(const f of fish){const me=F&&f===F.f,fd=me?vD+.01:f.d,cone=.08+.2*fd,ax=me?Math.min(.75,Math.abs(vX)/SWAY)*cone:Math.abs(f.x);if(ax<cone){const st=(.3+.6*Math.min(1,Math.sqrt(f.w/10)))*(1-ax/cone*(me?.7:.4)),wd=.008+.006*Math.sqrt(f.w);v=Math.max(v,st*Math.exp(-(((d-fd)/wd)**2)))}}
   SIGB[i]=v}
  for(const [x,y,i] of RING){const v=SIGB[i];if(v<.15)continue;g.fillStyle=v<.45?'#3ee05a':v<.75?'#ffb02e':'#ff3b30';g.fillRect(x,y,1,1)}
- const dft=Math.round(lureD*LAKE);num(g,dft,FX-(dft>=10?7:3),FY-5,'#9fe3a8',2);
+ const dft=Math.round(vD*LAKE);num(g,dft,FX-(dft>=10?7:3),FY-5,'#9fe3a8',2);
  // bite bubbles drift up off the mark, inside the dial
  for(const b of BUBS)if(b.t>0){const a=b.fd/RANGE*Math.PI*2,bx=FX+Math.sin(a)*(R0-7)+b.dx+Math.sin(b.t*9+b.ph),by=FY-Math.cos(a)*(R0-7)-b.t*16;bub(g,bx,by)}}
 const SIGB=new Float32Array(NB);
@@ -861,7 +888,7 @@ const SNH=H-WT,[SNV,snv]=mk(W,SNH),SIB=new Float32Array(W*SNH),SIMG=snv.createIm
 const RAMP=[[.25,31,85,232],[.38,41,168,242],[.52,62,224,124],[.66,242,230,74],[.8,255,154,36],[9,232,40,30]];
 function sput(x,y,v){x=Math.round(x);y=Math.round(y);if(x<1||y<1||x>=W-1||y>=SNH-1||Math.random()<.08)return;const w=v+(Math.random()-.5)*.16,k=y*W+x;if(w>SIB[k])SIB[k]=w;
  for(const o of [1,-1,W,-W]){const n=w*(.42+Math.random()*.25);if(n>SIB[k+o])SIB[k+o]=n}}
-function sonarFish(f){const sp=f.sp,L=Math.round(7+15*Math.sqrt(Math.min(f.w,30)/12)),hh=Math.max(1,L*sp.h*.48),cx=sxF(f.x),cy=sdy(f.d),face=f.face||1;
+function sonarFish(f){const sp=f.sp,L=Math.round(7+15*Math.sqrt(Math.min(f.w,30)/12)),hh=Math.max(1,L*sp.h*.48),me=F&&f===F.f,cx=me?SCX+fishX()-vFace*L*.45:sxF(f.x),cy=sdy(me?vD+.01:f.d),face=me?(vFace<0?-1:1):f.face||1;
  const fast=f.state==='charge'?3:f.state==='approach'||f.state==='leave'||f.state==='chase'||f.state==='rise'?1.8:1,beat=T*(4+4*fast)+f.ph*7,big=L>=13;
  const dors=sp.long?[[.66,.8]]:sp.id==='walleye'||sp.id==='perch'?[[.24,.4],[.48,.6]]:[[.28,.55]],pk=.55+.4*Math.min(1,Math.sqrt(f.w)/2.6);
  const tail=.55+.45*Math.abs(Math.sin(beat)); // the tail's apparent size changes as it sweeps toward and away from the sonar
@@ -879,9 +906,10 @@ function drawSonar(){SIB.fill(0);for(let i=0;i<500;i++)SNZ[(Math.random()*SNZ.le
  // bottom: a thick hot band that fades down into the mud
  for(let x=0;x<W;x++){const t=sBot(x);for(let y=Math.max(0,t-3);y<SNH;y++){const d=y-t;const k=y*W+x,z=SNZ[k];SIB[k]=d<0?.3*z:d<5?.82+z*.18:Math.max(.15,.82-(d-5)*.04)+(z-.5)*.2}}
  eachCover(sput);
- const ly=sdy(lureD);for(let y=1;y<ly-2;y++){const k=y*W+SCX;if(SNZ[k]<.4)SIB[k]=Math.max(SIB[k],.3)}
+ const ly=sdy(vD),lx=F?fishX():0;for(let y=1;y<ly-2;y++){const k=y*W+Math.round(SCX+lx*y/ly);if(SNZ[k]<.4)SIB[k]=Math.max(SIB[k],.3)}
  for(const f of fish)sonarFish(f);
- sput(SCX,ly,.95);sput(SCX+1,ly,.8);
+ // the bait is drawn across two rows, split by how far it is between them, so it glides instead of stepping a pixel at a time
+ const lr=Math.floor(ly),lf=ly-lr,bx=SCX+lx;for(const [o,v] of [[0,.95],[1,.8]]){sput(bx+o,lr,v*(1-lf*.55));sput(bx+o,lr+1,v*(.45+lf*.55))}
  const D=SIMG.data;
  for(let k=0;k<W*SNH;k++){let v=SIB[k],r=10,gg=34,bb=200;
   const z=SNZ[k];if(v>=.14){v+=z*.08-.04;for(const c of RAMP)if(v<c[0]){r=c[1];gg=c[2];bb=c[3];break}}
@@ -904,7 +932,9 @@ function drawFight(){
  if(!F.fin){P(x0-1,y0-1,w+2,9,'#cfe0f0');P(x0,y0,w,7,'#0b1426');P(x0,y0,w*.13,7,'#33415c');const sn=snapNow();P(x0+w*.13,y0,w*(sn-.13),7,'#1f5a32');P(x0+w*sn,y0,w*(1-sn),7,'#7a1f24');
   const nx=x0+clamp(F.ten,0,1)*w;P(nx-1,y0-2,3,11,F.ten>sn?'#ff5a5f':'#ffcf4a');
   num(g,Math.max(1,Math.round(F.dist*(F.ft||LAKE)*LB)),x0,y0+11,'#a9c4e4');P(x0+9,y0+15,4,1,'#a9c4e4');
-  if(curView()==='murk'&&F.dist<.35){const s=fishSprite(F.f.sp,Math.min(40,F.f.sp.len),false);g.globalAlpha=clamp((.35-F.dist)*3,0,.8);g.drawImage(s,HX-s.width/2+Math.sin(T*3)*6,dy(LB*F.dist)-s.height/2);g.globalAlpha=1}}
+  // with no electronics you see it come up out of the dark, mouth on the line, turning as it changes direction
+  if(curView()==='murk'&&F.dist<.35){const s=fishSprite(F.f.sp,Math.min(40,F.f.sp.len),vFace<0),sq=Math.max(.3,Math.abs(vFace)),sw=Math.round(s.width*sq);g.globalAlpha=clamp((.35-F.dist)*3,0,.8);
+   g.drawImage(s,Math.round(HX+fishX()-sw/2-vFace*s.width*.42),Math.round(dy(vD)-s.height/2+Math.sin(T*5)*1.2),sw,s.height);g.globalAlpha=1}}
  else{const u=upSprite(F.f.sp,Math.min(44,F.f.sp.len)),fx=HX+F.fx*FIN_PX;
   g.fillStyle='rgba(4,8,18,.45)';g.fillRect(0,WT,W,u.height+20);
   g.drawImage(u,Math.round(fx-u.width/2),WT+4);for(let y=ICE;y<WT+4;y++)P(HX+(fx-HX)*(y-ICE)/(WT+4-ICE),y,1,1,'#dde8f3');
@@ -921,10 +951,10 @@ function drawTipup(){const u=TU,run=u.ph!=='pause',wv=Math.sin(T*(run?14:4))*(ru
  for(let k=0;k<4;k++){const a=u.spin+k*Math.PI/2;for(let r=1;r<6;r++)P(sx+Math.cos(a)*r,sy+Math.sin(a)*r,1,1,'#8a5a2a')}
  P(sx-1,sy-1,3,3,'#d6ad55');
  for(let y=sy;y<H-8;y++)if(bay(sx+6,y)<.85-(y-sy)/200)P(sx+6+(run?Math.sin(y*.35+T*22)*.7:0),y,1,1,'#cfe0f0')}
-function drawHandline(){const hx=77,hy=129,ex=HX,ey=ICE-1,n=ex-hx,sag=F.ten<.2?4:1,shake=F.mode==='warn'&&!F.fin;
+function drawHandline(){const hx=77,hy=129,ex=HX+holeX(),ey=ICE-1,n=ex-hx,sag=F.ten<.2?4:1,shake=F.mode==='warn'&&!F.fin;
  const lc=!F.fin&&F.ten>snapNow()-.04?'#ff5a5f':F.ten<.15?'#8aa0bc':'#dde8f3';
  for(let i=0;i<=n;i++){const t=i/n;P(hx+(ex-hx)*t,hy+(ey-hy)*t+Math.sin(t*Math.PI)*sag+(shake?Math.sin(T*50+t*9):0),1,1,lc)}
- for(let y=ICE;y<WT;y++)P(HX,y,1,1,'#b9cfe4');
+ holeLine();
  P(HX-28,ICE-2,15,1,'#8a5a2a');P(HX-22,ICE-4,1,2,'#3a3a46');P(HX-21,ICE-5,4,2,'#ff6a1a'); // the tip-up, laid on the ice
  if(shake&&(T*8|0)%2){P(hx-1,hy-14,3,6,'#ff3b30');P(hx-1,hy-7,3,2,'#ff3b30')}}
 function drawTipIcon(){const tu=S.tu;if(!tu||TU||(F&&F.hl))return;const x=28,y=HZ+10;
@@ -1188,7 +1218,7 @@ let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(mode==='wait'||mode==='fight'||mode==='drill'||mode==='tipup')update(dt);else{for(const s of SNOW){s.y+=s.v*dt;if(s.y>ICE){s.y=-2;s.x=rnd(0,W)}}}
  if(SC)sceneTick(dt);
- draw();hint();hudTick();requestAnimationFrame(loop)}
+ viewTick(dt);draw();hint();hudTick();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 }
 /* Offline copy for the home-screen app (sw.js). Only on the real site: the claude.ai test copy has no sw.js. */
