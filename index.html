@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.15-2259">
+<html lang="en" data-version="2026.12.15-2304">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<meta name="claude:search" content="Armchair Angler is a pixel-art ice fishing game. Pick a spot on Mill Pond's lake map, drill a hole, tap to jig, watch the rod tip for a bite, then fight the fish by managing line tension and guide its head into the hole. Set a tip-up with a minnow nearby and run to it when the flag pops. Days run from dawn to dark with bite windows and cold, and you earn coins, angler rank and journal goals to unlock lures, rods, shelter and electronics like a flasher and live sonar. A cozy retro fishing game.">
+<meta name="claude:search" content="Armchair Angler is a pixel-art ice fishing game with three lakes: Mill Pond, Pine Narrows and Big Muskeg. Pick a spot on the map, drill a hole, tap to jig, watch the rod tip for a bite, then manage line tension and guide the fish into the hole. Set a tip-up and run when the flag pops, or light a lantern and fish for burbot after dark. Catch panfish, walleye, pike, musky, lake trout, whitefish and cisco, and earn coins, rank and journal goals to unlock lures, rods, shelter and live sonar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -156,7 +156,8 @@ function num(c,n,x,y,col,sc=1){c.fillStyle=col;String(n).split('').forEach((ch,i
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ================= data ================= */
-// act: bite activity at [dawn, midday, dusk]
+// act: bite activity at [dawn, midday, dusk]; night: after dark, by lantern
+const NIGHT_ACT={bluegill:.05,pumpkin:.05,perch:.08,crappie:1,walleye:1.1,pike:.1,musky:.25,laker:.35,whitefish:.6,cisco:.7,burbot:1.9};
 const SP=[
  {id:'bluegill',name:'Bluegill',min:.2,max:1.4,lf:10.3,depth:[.55,.85],base:3,per:6,fight:.08,h:.56,len:34,xp:10,act:[.8,1.2,.9],col:{back:'#2f4f3a',body:'#5f8a5a',belly:'#e98a3a',fin:'#36513f',out:'#1a2a20',mark:'#3e5f40'},pat:'bars'},
  {id:'pumpkin',name:'Pumpkinseed',min:.15,max:1.1,lf:10,depth:[.5,.85],base:3,per:7,fight:.06,h:.58,len:32,xp:12,act:[.8,1.2,.8],col:{back:'#3d5a3a',body:'#7a9a5a',belly:'#f0a030',fin:'#4a6a40',out:'#1a2a18',mark:'#e8862a'},pat:'spots'},
@@ -173,6 +174,8 @@ const SP=[
  {id:'whitefish',name:'Lake whitefish',min:1,max:9,lf:13.9,depth:[.87,.97],base:10,per:5,fight:.1,h:.27,len:50,xp:35,act:[1.3,.9,1.2],limit:15,col:{back:'#5a6a58',body:'#c4cec8',belly:'#f2f4ee',fin:'#8a928c',out:'#262e2a',mark:'#aab6ae'},pat:'plain',where:'Big Muskeg Lake'},
  // school: they show up two to four at a time, hanging halfway down
  {id:'cisco',name:'Cisco (tullibee)',min:.3,max:3.2,lf:14,depth:[.28,.6],base:5,per:6,fight:.02,h:.23,len:42,xp:20,act:[1.1,.9,1.5],limit:15,school:1,col:{back:'#4a6a80',body:'#b8ccd8',belly:'#f0f6f8',fin:'#7a8c98',out:'#22303a',mark:'#9ab2c0'},pat:'plain',where:'Big Muskeg Lake'},
+ // Burbot: a freshwater cod that sleeps all day and feeds on the bottom after dark. Limit 4, open all year (rule 6262.0200).
+ {id:'burbot',name:'Burbot (eelpout)',min:1,max:16,lf:15.5,depth:[.9,.98],base:12,per:4,fight:.04,h:.18,len:56,xp:50,act:[.04,0,.03],limit:4,col:{back:'#4a3a22',body:'#8a713f',belly:'#e2d3a4',fin:'#5e4a2a',out:'#241a0e',mark:'#4e3c20'},pat:'spots',where:'Big Muskeg Lake, after dark'},
 ];
 const SPI=Object.fromEntries(SP.map(s=>[s.id,s]));
 // What lives on each kind of bottom. life = how many fish come through (1 = busy, near 0 = dead water)
@@ -200,11 +203,11 @@ const PINE_ST={
 // Big Muskeg Lake (Act 3, 2026-12-15): big, deep, open water. A trench near 100 ft, a hump that climbs out of it to 26 ft, a long
 // pressure ridge, a sand bar, a rocky island, and a lot of empty soft bottom. Cisco hang halfway down; lake trout hunt under them.
 const MUSKEG_ST={
- trench:{name:'Deep trench',sp:{laker:16,cisco:34,whitefish:12},life:.9,cap:{laker:12,cisco:1.3,whitefish:4.5},trophy:{laker:.035,cisco:.015,whitefish:.015}},
- ridge:{name:'Pressure ridge',sp:{cisco:34,laker:15,whitefish:6},life:.95,cap:{laker:11.5,cisco:1.4,whitefish:4},trophy:{laker:.03,cisco:.025}},
- hump:{name:'Rock hump',sp:{laker:15,whitefish:16,perch:12,walleye:5},life:1,cap:{laker:11.5,whitefish:4.5,perch:1,walleye:6},trophy:{laker:.03,whitefish:.02,walleye:.01}},
- bar:{name:'Sand bar',sp:{whitefish:34,laker:5,perch:8,cisco:4},life:.95,cap:{whitefish:5,laker:9,perch:1,cisco:1.2},trophy:{whitefish:.03,laker:.015}},
- rocks:{name:'Island rocks',sp:{perch:26,walleye:14,pike:6,laker:5},life:.85,cap:{perch:1.1,walleye:6,pike:9,laker:8},trophy:{walleye:.01,pike:.015,laker:.015}},
+ trench:{name:'Deep trench',sp:{laker:16,cisco:34,whitefish:12,burbot:8},life:.9,cap:{burbot:6,laker:12,cisco:1.3,whitefish:4.5},trophy:{laker:.035,cisco:.015,whitefish:.015}},
+ ridge:{name:'Pressure ridge',sp:{cisco:34,laker:15,whitefish:6,burbot:5},life:.95,cap:{burbot:5,laker:11.5,cisco:1.4,whitefish:4},trophy:{laker:.03,cisco:.025}},
+ hump:{name:'Rock hump',sp:{laker:15,whitefish:16,perch:12,walleye:5,burbot:22},life:1,cap:{burbot:6,laker:11.5,whitefish:4.5,perch:1,walleye:6},trophy:{burbot:.04,laker:.03,whitefish:.02,walleye:.01}},
+ bar:{name:'Sand bar',sp:{whitefish:34,laker:5,perch:8,cisco:4,burbot:30},life:.95,cap:{burbot:6.5,whitefish:5,laker:9,perch:1,cisco:1.2},trophy:{burbot:.05,whitefish:.03,laker:.015}},
+ rocks:{name:'Island rocks',sp:{perch:26,walleye:14,pike:6,laker:5,burbot:14},life:.85,cap:{burbot:5,perch:1.1,walleye:6,pike:9,laker:8},trophy:{walleye:.01,pike:.015,laker:.015}},
  shallow:{name:'Shoreline shallows',sp:{perch:10,pike:5},life:.25,cap:{pike:4,perch:.6}},
  flat:{name:'Open mud basin',sp:{perch:1},life:.04,cap:{perch:.9},school:1}};
 // Every bottom type the game knows, for the "4 kinds of bottom" goal
@@ -253,17 +256,17 @@ const LAKES={
   mapHelp:'Weeds, the drop-off rings and the dock are marked. Read the rule book in your journal to learn where fish hold.'},
  pine:{id:'pine',name:'Pine Narrows',info:pineInfo,st:PINE_ST,pins:PINE_PINS,start:{x:12,y:58},fish:'Walleye, northern pike, perch and crappie, and the odd muskellunge',
   lic:250,rank:5,keys:()=>PANFISH.every(k=>S.log[k]),keyText:'all 4 panfish',drive:45,mapHelp:'The reef, the narrows and the river mouth are marked. Shaded blue is deep water. Read the Pine Narrows notes in your journal.'},
- muskeg:{id:'muskeg',name:'Big Muskeg Lake',info:muskegInfo,st:MUSKEG_ST,pins:MUSKEG_PINS,start:{x:27,y:57},fish:'Lake trout, lake whitefish and cisco in 60 to 100 feet of water',
+ muskeg:{id:'muskeg',name:'Big Muskeg Lake',info:muskegInfo,st:MUSKEG_ST,pins:MUSKEG_PINS,start:{x:27,y:57},fish:'Lake trout, lake whitefish and cisco in 60 to 100 feet of water, and burbot after dark',
   lic:500,rank:12,keys:()=>S.goals.w8&&S.goals.mu1,keyText:'a 28-inch walleye, a released musky',drive:75,far:1.5,mapHelp:'It\'s a big lake, so walks are long. Darker blue is deeper. The trench runs near 100 ft. Read the Big Muskeg notes in your journal.'}};
 const LK=()=>LAKES[S.lake]||LAKES.mill;
 function locInfo(x,y){const lk=LK(),r=lk.info(x,y);if(!r)return null;const [type,ft]=r;
  const pin=lk.pins.find(p=>Math.hypot(p.x-x,p.y-y)<5),st=lk.st[type];
  return {...st,type,ft:Math.round(ft),x,y,key:`${x/6|0},${y/6|0}`,name:pin?pin.name:st.name,kind:st.name}}
 const BAITS=[
- {id:'wax',name:'Wax worms',price:0,rank:1,desc:'Tiny grubs. Sunfish love them.',aff:{bluegill:1,pumpkin:1,perch:.7,crappie:.4,walleye:.1,pike:.03,musky:.01,laker:.03,whitefish:.4,cisco:.8},big:0},
- {id:'spikes',name:'Spikes',price:30,rank:1,desc:'Maggots that wiggle. Perch and crappie bite better.',aff:{bluegill:.9,pumpkin:.9,perch:1,crappie:.7,walleye:.2,pike:.05,musky:.02,laker:.05,whitefish:.6,cisco:1},big:.1},
- {id:'minnow',name:'Minnow bucket',price:15,rank:3,daily:1,desc:'Live minnows. Crappie, walleye and pike, and bait for your tip-up. Good for today only.',aff:{bluegill:.2,pumpkin:.15,perch:.8,crappie:1,walleye:1,pike:1,musky:.5,laker:.75,whitefish:.9,cisco:.5},big:.5},
- {id:'sucker',name:'Sucker minnows',price:40,rank:5,daily:1,desc:'Big 6-8 inch minnows. Pike and musky food; small fish can\'t fit them in their mouths. Goes on your tip-up too. Good for today only.',aff:{bluegill:0,pumpkin:0,perch:.04,crappie:.05,walleye:.35,pike:1,musky:1,laker:1,whitefish:.04,cisco:0},big:1},
+ {id:'wax',name:'Wax worms',price:0,rank:1,desc:'Tiny grubs. Sunfish love them.',aff:{bluegill:1,pumpkin:1,perch:.7,crappie:.4,walleye:.1,pike:.03,musky:.01,laker:.03,whitefish:.4,cisco:.8,burbot:.05},big:0},
+ {id:'spikes',name:'Spikes',price:30,rank:1,desc:'Maggots that wiggle. Perch and crappie bite better.',aff:{bluegill:.9,pumpkin:.9,perch:1,crappie:.7,walleye:.2,pike:.05,musky:.02,laker:.05,whitefish:.6,cisco:1,burbot:.1},big:.1},
+ {id:'minnow',name:'Minnow bucket',price:15,rank:3,daily:1,desc:'Live minnows. Crappie, walleye and pike, and bait for your tip-up. Good for today only.',aff:{bluegill:.2,pumpkin:.15,perch:.8,crappie:1,walleye:1,pike:1,musky:.5,laker:.75,whitefish:.9,cisco:.5,burbot:1},big:.5},
+ {id:'sucker',name:'Sucker minnows',price:40,rank:5,daily:1,desc:'Big 6-8 inch minnows. Pike and musky food; small fish can\'t fit them in their mouths. Goes on your tip-up too. Good for today only.',aff:{bluegill:0,pumpkin:0,perch:.04,crappie:.05,walleye:.35,pike:1,musky:1,laker:1,whitefish:.04,cisco:0,burbot:.8},big:1},
 ];
 // Bait that only keeps for the day you buy it: S.minnowDay, S.suckerDay
 const dayBait=id=>S[id+'Day']===S.day;
@@ -276,7 +279,7 @@ const LURES=[
  {id:'plain',name:'Plain hook',price:0,rank:1,desc:'Just the bait.',att:1,mult:{},big:0},
  {id:'tung',name:'Tungsten jig',price:70,rank:2,desc:'Heavy and fast. More fish notice your jigging.',att:1.3,mult:{},big:0},
  {id:'glow',name:'Glow jig',price:60,rank:2,desc:'Shines in low light. Much better at dawn and dusk.',att:1.1,mult:{},big:0,glow:1},
- {id:'rattle',name:'Rattle spoon',price:180,rank:4,desc:'Loud and flashy. Pulls perch, walleye and pike from far away. Sunfish shy off.',att:1.8,mult:{bluegill:.5,pumpkin:.5,crappie:.9,perch:1.3,walleye:1.5,pike:1.4,musky:1.4,laker:1.2,cisco:.7},big:.2},
+ {id:'rattle',name:'Rattle spoon',price:180,rank:4,desc:'Loud and flashy. Pulls perch, walleye and pike from far away. Sunfish shy off.',att:1.8,mult:{bluegill:.5,pumpkin:.5,crappie:.9,perch:1.3,walleye:1.5,pike:1.4,musky:1.4,laker:1.2,cisco:.7,burbot:1.3},big:.2},
  {id:'tube',name:'White tube jig',price:220,rank:13,desc:'Looks like a fleeing cisco. Lake trout chase it from a long way off; small fish ignore it.',att:1.5,mult:{bluegill:.2,pumpkin:.2,crappie:.4,perch:.5,walleye:.8,whitefish:.5,cisco:.3,laker:1.6},big:.4,need:'muskeg'},
 ];
 const RODS=[
@@ -300,6 +303,11 @@ const SHELTER=[
  {id:'wind',name:'Windbreak',price:80,rank:2,desc:'Blocks the wind. About 3 hours before you have to warm up.',cold:.33},
  {id:'flip',name:'Flip-over shelter + heater',price:700,rank:7,desc:'Fish all day without getting cold.',cold:0},
 ];
+/* The lantern (2026-12-15). Without one the day ends at 6 PM. With one, 6 PM asks if you want to light it and stay until 10 PM.
+   S.lantern = owned, S.lit = the day you last lit it. */
+const LANTERN={price:350,rank:12},DARK=1080,LATE=1320;
+const lit=()=>!!S.lantern&&S.lit===S.day;
+const dayEnd=()=>lit()?LATE:DARK;
 const GOALS=[
  {id:'first',name:'Catch your first fish',xp:50},
  {id:'spots',name:'Catch fish on 4 kinds of bottom',xp:100},
@@ -324,6 +332,7 @@ const GOALS=[
  {id:'tipmu',name:'A musky on a tip-up',xp:150,lake:'pine'},
  {id:'mu40',name:'Release a 40-inch musky',xp:400,c:200,lake:'pine'},
  {id:'w8',name:'Trophy walleye: 28 inches or longer',xp:300,c:150,lake:'pine'},
+ {id:'nightw',name:'A walleye by lantern light',xp:200,lake:'pine'},
  {id:'pk40',name:'A 40-inch pike',xp:400,c:200,lake:'pine'},
  {id:'w30',name:'A 30-inch walleye',xp:500,c:250,lake:'pine'},
  {id:'mu50',name:'Release a 50-inch musky',xp:800,c:400,lake:'pine'},
@@ -336,11 +345,16 @@ const GOALS=[
  {id:'lktip',name:'A lake trout on a tip-up',xp:250,lake:'muskeg'},
  {id:'lk30',name:'A 30-inch lake trout',xp:400,c:200,lake:'muskeg'},
  {id:'wf24',name:'A 24-inch whitefish',xp:400,c:200,lake:'muskeg'},
+ {id:'bb1',name:'A burbot after dark',xp:300,c:75,lake:'muskeg'},
+ {id:'bb3',name:'3 burbot in one night',xp:250,c:100,lake:'muskeg'},
+ {id:'bbtip',name:'A burbot on a tip-up',xp:200,lake:'muskeg'},
+ {id:'muslam',name:'Big Muskeg slam: lake trout, whitefish, cisco and burbot',xp:400,c:200,lake:'muskeg'},
+ {id:'bb30',name:'A 30-inch burbot',xp:500,c:250,lake:'muskeg'},
  {id:'lk36',name:'Trophy lake trout: 36 inches or longer',xp:700,c:350,lake:'muskeg'},
  {id:'lk40',name:'A 40-inch lake trout',xp:1200,c:600,lake:'muskeg'},
 ];
 const RXP=r=>50*(r-1)*r;
-const RANK_UNLOCK={2:'Ultralight rod, 4 lb line, jigs and the windbreak',3:'Flasher, minnows and the tip-up',4:'Rattle spoon',5:'Pine Narrows license, steel leader and sucker minnows',6:'6 lb fluorocarbon',7:'Medium rod and the flip-over shelter',9:'Live sonar',12:'Big Muskeg Lake license',13:'White tube jig',14:'Heavy rod'};
+const RANK_UNLOCK={2:'Ultralight rod, 4 lb line, jigs and the windbreak',3:'Flasher, minnows and the tip-up',4:'Rattle spoon',5:'Pine Narrows license, steel leader and sucker minnows',6:'6 lb fluorocarbon',7:'Medium rod and the flip-over shelter',9:'Live sonar',12:'Big Muskeg Lake license and the lantern',13:'White tube jig',14:'Heavy rod'};
 // A fish's length from its weight: weight grows with the cube of length. lf is each species' body shape
 // (long, skinny pike carry less weight per inch). A 30-inch walleye is about 10 lb, a 50-inch musky about 39 lb.
 const lengthIn=(sp,w)=>Math.round(sp.lf*Math.cbrt(w));
@@ -351,7 +365,7 @@ const lengthIn=(sp,w)=>Math.round(sp.lf*Math.cbrt(w));
 const DEVKEY='armchair-angler-devmode';let DEV=false;try{DEV=localStorage.getItem(DEVKEY)==='1'}catch(e){}
 const KEY=DEV?'armchair-angler-dev':'armchair-angler-v1',OLD_KEY='hardwater-v1';
 const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null,hints:'auto',holes:0,tuHooks:0,
- lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0});
+ lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||(DEV?null:localStorage.getItem(OLD_KEY)));if(s){
  if(!s.v){ // migrate v1 save
@@ -379,10 +393,13 @@ let FT=1/LAKE;const deep=()=>LAKE>40;
 
 /* ================= time of day ================= */
 const hr=()=>S.time/60;
-function phase(){const h=hr(),dawn=clamp(1-(h-6)/2.5,0,1),dusk=clamp((h-15.5)/2,0,1);return {dawn,dusk,day:Math.max(0,1-dawn-dusk)}}
-function act(sp){const p=phase();return p.dawn*sp.act[0]+p.day*sp.act[1]+p.dusk*sp.act[2]}
+// night only starts at 6 PM, so a day without a lantern never sees it
+function phase(){const h=hr(),dawn=clamp(1-(h-6)/2.5,0,1),dusk=clamp((h-15.5)/2,0,1),night=clamp(h-18,0,1);return {dawn,dusk:dusk*(1-night),day:Math.max(0,1-dawn-dusk),night}}
+function act(sp){const p=phase();return p.dawn*sp.act[0]+p.day*sp.act[1]+p.dusk*sp.act[2]+p.night*(NIGHT_ACT[sp.id]||.1)}
+// how many fish are moving after dark: a lot where burbot and walleye live, next to none on a sunfish spot
+function nightLife(sp){const n=phase().night;if(!n)return 1;let s=0,t=0;for(const id in sp.sp){t+=sp.sp[id];s+=sp.sp[id]*(NIGHT_ACT[id]||.1)}return 1-n+n*clamp(s/t*1.4,.08,1)}
 // it's always dim below 40 ft, so glow helps there at any hour
-function lureTime(){const l=lure();if(!l.glow)return 1;const p=phase(),lo=p.dawn+p.dusk;return 1+.8*(deep()?Math.max(.6,lo):lo)-(deep()?0:.1*p.day)}
+function lureTime(){const l=lure();if(!l.glow)return 1;const p=phase(),lo=p.dawn+p.dusk+p.night;return 1+.8*(deep()?Math.max(.6,lo):lo)-(deep()?0:.1*p.day)}
 const fmtT=m=>{const h=Math.floor(m/60),mm=Math.floor(m%60);return `${(h+11)%12+1}:${String(mm).padStart(2,'0')} ${h<12?'AM':'PM'}`};
 function pressure(){const p=S.press[spot().key]||{s:0,h:0};return clamp(1-(p.h*.09+p.s*.035),.15,1)}
 function addPress(){const k=spot().key,p=S.press[k]||(S.press[k]={s:0,h:0});p.s++;p.h++}
@@ -391,11 +408,11 @@ function tickTime(min){const before=S.time;S.time+=min;
  tuTick(S.time-before)}
 
 /* ================= static art ================= */
-const SKYC={dawn:['#141f44','#1c2d5c','#283f78','#3f5895','#646aa8','#9876aa','#cc859c','#ec9f8c','#f7c597'],day:['#3a78c8','#4684d0','#5492d8','#64a0de','#78aee4','#8cbcea','#a4caee','#bcd8f2','#d4e5f5'],dusk:['#0f1a3c','#1a2756','#2a3672','#4a4486','#7e558c','#b4637e','#d87862','#ec9452','#f4b25a']};
+const SKYC={dawn:['#141f44','#1c2d5c','#283f78','#3f5895','#646aa8','#9876aa','#cc859c','#ec9f8c','#f7c597'],day:['#3a78c8','#4684d0','#5492d8','#64a0de','#78aee4','#8cbcea','#a4caee','#bcd8f2','#d4e5f5'],dusk:['#0f1a3c','#1a2756','#2a3672','#4a4486','#7e558c','#b4637e','#d87862','#ec9452','#f4b25a'],night:['#04071a','#060a22','#080e2a','#0b1333','#0f193d','#142148','#1a2a54','#213460']};
 const SKY={};
 for(const [k,cols] of Object.entries(SKYC)){const [c,x]=mk(W,HZ);grad(x,0,0,W,HZ,cols);
- if(k!=='day')for(let i=0;i<40;i++){x.fillStyle=Math.random()<.3?'#ffffff':'#9fb0e0';x.fillRect(Math.random()*W|0,Math.random()*45|0,1,1)}
- const cl=k==='day'?[[8,30,46,'#e8f0f8'],[20,32,30,'#ffffff'],[110,46,52,'#dce8f4'],[124,48,34,'#ffffff'],[60,70,40,'#c8dcf0']]:k==='dawn'?[[8,62,46,'#4d5594'],[20,64,30,'#6e66a4'],[110,46,52,'#34477f'],[124,48,34,'#4c5594'],[66,88,44,'#a877a4'],[80,90,24,'#cf8b9c']]:[[14,58,50,'#3a3470'],[30,60,30,'#5a4480'],[100,74,60,'#9a5a7e'],[116,76,36,'#d07a6a'],[40,96,40,'#e89a60']];
+ if(k!=='day')for(let i=0;i<(k==='night'?110:40);i++){x.fillStyle=Math.random()<.3?'#ffffff':'#9fb0e0';x.fillRect(Math.random()*W|0,Math.random()*(k==='night'?105:45)|0,1,1)}
+ const cl=k==='day'?[[8,30,46,'#e8f0f8'],[20,32,30,'#ffffff'],[110,46,52,'#dce8f4'],[124,48,34,'#ffffff'],[60,70,40,'#c8dcf0']]:k==='dawn'?[[8,62,46,'#4d5594'],[20,64,30,'#6e66a4'],[110,46,52,'#34477f'],[124,48,34,'#4c5594'],[66,88,44,'#a877a4'],[80,90,24,'#cf8b9c']]:k==='night'?[[18,70,44,'#141f44'],[112,52,38,'#111a3a']]:[[14,58,50,'#3a3470'],[30,60,30,'#5a4480'],[100,74,60,'#9a5a7e'],[116,76,36,'#d07a6a'],[40,96,40,'#e89a60']];
  cl.forEach(([cx,cy,w,c])=>{x.fillStyle=c;x.fillRect(cx,cy,w,1);x.fillRect(cx+4,cy+1,w-8,1)});SKY[k]=c}
 // The scenery (trees, far shore, ice) is drawn once per lake into FG; travelling to another lake redraws it.
 let FG,b;
@@ -474,9 +491,9 @@ function fishSprite(sp,L,flip){const k=sp.id+L+(flip?'f':'');if(sprc[k])return s
   else{const t=(x-tl)/(L-tl);let hh=Hh/2*Math.pow(Math.sin(Math.PI*(.12+.88*t)),.75);if(sp.long&&t>.7)hh*=1-(t-.7)*.9;hh=Math.max(1,hh);
    for(let y=0;y<h;y++){const d=y+.5-cy;if(Math.abs(d)<=hh)set(x,y,1,d/hh)}
    const top=Math.floor(cy-hh),bot=Math.ceil(cy+hh);
-   const dors=sp.long?(t>.06&&t<.22):(sp.id==='perch'||sp.id==='walleye')?((t>.22&&t<.42)||(t>.47&&t<.64)):(t>.28&&t<.62);
-   if(dors){set(x,top-1,2,0);if(!sp.long&&(x%3))set(x,top-2,2,0)}
-   if(t>.5&&t<.62)set(x,bot,2,0)}}
+   const dors=sp.id==='burbot'?(t>.03&&t<.5)||(t>.56&&t<.66):sp.long?(t>.06&&t<.22):(sp.id==='perch'||sp.id==='walleye')?((t>.22&&t<.42)||(t>.47&&t<.64)):(t>.28&&t<.62);
+   if(dors){set(x,top-1,2,0);if(!sp.long&&sp.id!=='burbot'&&(x%3))set(x,top-2,2,0)}
+   if(sp.id==='burbot'?t>.04&&t<.46:t>.5&&t<.62)set(x,bot,2,0)}}
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=m[y*w+x];if(!v)continue;
   const edge=x===0||!m[y*w+x-1]||!m[y*w+x+1]||!m[(y-1)*w+x]||!m[(y+1)*w+x];let col;const n=V[y*w+x];
   if(edge)col=sp.col.out;else if(v===2)col=sp.col.fin;else{col=n<-.35?sp.col.back:n>.4?sp.col.belly:sp.col.body;const xx=x-tl;
@@ -490,6 +507,7 @@ function fishSprite(sp,L,flip){const k=sp.id+L+(flip?'f':'');if(sprc[k])return s
  if(sp.id==='walleye'){x2.fillStyle='#e8f0e0';x2.fillRect(X(ex)-1,ey-1,3,3)}
  x2.fillStyle='#111';x2.fillRect(X(ex),ey,1,1);if(L>40)x2.fillRect(X(ex),ey+1,1,1);
  x2.fillStyle=sp.col.out;const gx=ex-Math.max(3,Math.round(L*.08));for(let y=Math.round(cy-Hh*.3);y<Math.round(cy+Hh*.3);y++)x2.fillRect(X(gx),y,1,1);
+ if(sp.id==='burbot'){const bx=L-1-Math.round(L*.07);let by=h-1;while(by>0&&!m[by*w+bx])by--;x2.fillStyle=sp.col.mark;x2.fillRect(X(bx),by+1,1,L>40?3:1)} // the one whisker on its chin
  if(sp.id==='bluegill'){x2.fillStyle='#141a3a';x2.fillRect(X(gx)-(flip?0:1),ey,2,3)}
  if(sp.id==='pumpkin'){x2.fillStyle='#d8302a';x2.fillRect(X(gx)-(flip?0:1),ey,2,2)}
  sprc[k]=c;return c}
@@ -546,7 +564,7 @@ function pickSp(){const sp=spot(),ws=Object.entries(sp.sp).map(([id,w])=>[SPI[id
    A few spots also roll for a rare trophy above the cap (info.trophy, per species): more likely with big bait,
    and for walleye at dawn and dusk. The 28-inch walleye is a key to the next lake, so it has to be hunted, not stumbled on. */
 function fishW(sp,info,mx,ex,big){let w=sp.min+(mx-sp.min)*Math.pow(Math.random(),ex);
- const tp=(info.trophy||{})[sp.id];if(tp){const p=phase(),tm=sp.id==='walleye'?.4+1.6*(p.dawn+p.dusk):1;if(Math.random()<tp*(1+Math.min(1,big))*tm)w=rnd(mx,sp.max*.95)}
+ const tp=(info.trophy||{})[sp.id];if(tp){const p=phase(),tm=sp.id==='walleye'?.4+1.6*(p.dawn+p.dusk)+.8*p.night:1;if(Math.random()<tp*(1+Math.min(1,big))*tm)w=rnd(mx,sp.max*.95)}
  return w}
 function spawn(){const sp=pickSp(),side=Math.random()<.5?-1:1,big=bait().big+lure().big,mx=spot().cap[sp.id]||sp.max;
  const w=fishW(sp,spot(),mx,(sp.id==='musky'?3.2:2.4)-Math.min(1,big)*1.4,big);
@@ -559,8 +577,8 @@ function spawn(){const sp=pickSp(),side=Math.random()<.5?-1:1,big=bait().big+lur
    picker: pecks a few times before the real bite. lifter: rises into the bait, the line goes slack.
    looker: just stares; pull the bait away and it chases. Dawn and dusk bring more rockets, midday more lookers. */
 const BITES={bluegill:{picker:7,follower:2,looker:1},pumpkin:{picker:7,follower:2,looker:1},perch:{follower:4.5,rocket:2.5,picker:2,looker:1},
- crappie:{lifter:4.5,follower:3,looker:2.5},walleye:{follower:4,looker:2.5,lifter:1.5,rocket:2},pike:{rocket:6,follower:3,looker:1},musky:{follower:6,looker:3.5,rocket:1.5},laker:{rocket:3,follower:6,looker:1.5},whitefish:{picker:4,lifter:3,follower:2,looker:1},cisco:{follower:3.5,picker:3.5,rocket:1,looker:1.5}};
-function pickBT(sp){const p=phase(),ws=Object.entries(BITES[sp.id]||{follower:1}).map(([k,w])=>[k,w*(k==='rocket'?1+1.5*(p.dawn+p.dusk):k==='looker'?.6+p.day:1)]);
+ crappie:{lifter:4.5,follower:3,looker:2.5},walleye:{follower:4,looker:2.5,lifter:1.5,rocket:2},pike:{rocket:6,follower:3,looker:1},musky:{follower:6,looker:3.5,rocket:1.5},laker:{rocket:3,follower:6,looker:1.5},whitefish:{picker:4,lifter:3,follower:2,looker:1},cisco:{follower:3.5,picker:3.5,rocket:1,looker:1.5},burbot:{picker:3.5,lifter:3,follower:3}};
+function pickBT(sp){const p=phase(),ws=Object.entries(BITES[sp.id]||{follower:1}).map(([k,w])=>[k,w*(k==='rocket'?1+1.5*(p.dawn+p.dusk)+.5*p.night:k==='looker'?.6+p.day:1)]);
  let r=Math.random()*ws.reduce((a,x)=>a+x[1],0);for(const [k,w] of ws){r-=w;if(r<=0)return k}return ws[0][0]}
 const homeState=f=>f.bt==='follower'||f.bt==='lifter'?'under':f.bt==='looker'?'stare':'inspect';
 const aff=f=>(bait().aff[f.sp.id]||0)*(lure().mult[f.sp.id]||1)*(S.useLeader&&!f.sp.teeth?.75:1);
@@ -606,15 +624,15 @@ const CHIPS=[];
    the fish runs (spool spins), stops to turn the minnow, then runs again. Set the hook on that second run. */
 const TIP={price:150,rank:3},TU_RANGE=24;
 let HL_REEL=1.3; // how fast you gain line hand over hand (cane pole = 1). Tuned so a ~6 lb pike takes about 30 s.
-const TU_BIAS={bluegill:.2,pumpkin:.2,perch:.5,crappie:.5,walleye:2,pike:3,musky:3,laker:2.5,whitefish:.7,cisco:.1}; // a minnow under a flag is big-fish food
+const TU_BIAS={bluegill:.2,pumpkin:.2,perch:.5,crappie:.5,walleye:2,pike:3,musky:3,laker:2.5,whitefish:.7,cisco:.1,burbot:3}; // a minnow under a flag is big-fish food
 const runMin=(a,b)=>Math.max(1,Math.round(Math.hypot(a.x-b.x,a.y-b.y)*.25));
 const reelNow=()=>F&&F.hl?HL_REEL:rod().reel,snapNow=()=>F&&F.hl?.97:line().snap,winNow=()=>F&&F.hl?1.15:rod().win;
 const tuWeight=(info,id)=>info.sp[id]*act(SPI[id])*(find(BAITS,(S.tu&&S.tu.bait)||'minnow').aff[id]||0)*(TU_BIAS[id]||1)*(S.useLeader&&!SPI[id].teeth?.6:1);
-function tuRate(info){let s=0,t=0;for(const id in info.sp){t+=info.sp[id];s+=tuWeight(info,id)}return .03*info.life*clamp(t?s/t:0,.2,1.5)} // flags per game minute
+function tuRate(info){let s=0,t=0;for(const id in info.sp){t+=info.sp[id];s+=tuWeight(info,id)}return .03*info.life*clamp(t?s/t:0,phase().night?.04:.2,1.5)} // flags per game minute
 function tuTick(min){const tu=S.tu;if(!tu||min<=0)return;
  if(tu.flag!=null){ // flag is up: the fish only holds the minnow so long
   if(!TU&&!(F&&F.hl)&&S.time>tu.flag+tu.hold){tu.flag=null;tu.fish=null;save();if(mode==='wait'||mode==='fight')toast('Your flag went slack. It dropped the minnow.')}return}
- if(TU||(F&&F.hl)||S.time>=1080||S.time<(tu.calm||0))return;const info=locInfo(tu.x,tu.y);if(!info)return;
+ if(TU||(F&&F.hl)||S.time>=dayEnd()||S.time<(tu.calm||0))return;const info=locInfo(tu.x,tu.y);if(!info)return;
  if(Math.random()<1-Math.exp(-tuRate(info)*min))tuFlag(info)}
 function tuFlag(info){let r=Math.random()*Object.keys(info.sp).reduce((a,id)=>a+tuWeight(info,id),0),id;
  for(id in info.sp){r-=tuWeight(info,id);if(r<=0)break}
@@ -662,7 +680,7 @@ function update(dt){
  if(mode==='drill')return;
  // clock + cold
  tickTime(dt);S.cold=devOn('nocold')?0:clamp(S.cold+dt/60*shelter().cold,0,1);
- if(mode==='wait'&&!biter){if(S.time>=1080){endDay();return}if(S.cold>=1){warmUp();return}}
+ if(mode==='wait'&&!biter){if(S.time>=dayEnd()){if(S.lantern&&S.time<LATE-15)duskCard();else endDay();return}if(S.cold>=1){warmUp();return}}
  if(mode==='wait'){
   if(pressT>=0&&!lifting&&T-pressT>=.18&&!biter){lifting=true;liftFrom=liftD;dropping=false}
   const liftMax=Math.max(0,LB-2*FT);
@@ -671,7 +689,7 @@ function update(dt){
   hop*=Math.exp(-dt*6);if(hop<.0005)hop=0;
   lureD=LB-liftD-hop;
   if(!lifting&&!dropping&&pressT<0&&hop<.2*FT)stillT+=dt;else stillT=0;
-  const pm=pressure(),sp=spot();spawnT-=dt*(1+taps.length*.3)*pm*sp.life*(devOn('fast')?3:1);if(spawnT<=0){if(fish.length<4)spawn();spawnT=rnd(3,8)}
+  const pm=pressure(),sp=spot();spawnT-=dt*(1+taps.length*.3)*pm*sp.life*nightLife(sp)*(devOn('fast')?3:1);if(spawnT<=0){if(fish.length<4)spawn();spawnT=rnd(3,8)}
   // a roaming school of perch sometimes cruises across open flats
   if(sp.school&&fish.length<2&&Math.random()<dt*.006){const side=Math.random()<.5?-1:1;for(let i=0;i<4;i++){const f={sp:SPI.perch,w:rnd(.25,.9),x:side*(1.2+i*.07),d:rnd(.78,.94),vx:-side*.11,state:'roam',t:0,ph:rnd(0,6),face:-side,dur:0};fish.push(f)}}
   quietT+=dt;
@@ -803,6 +821,9 @@ function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100
   if(sp.id==='laker'&&h<9&&(hl?tuInfo.ft:LAKE)<40)gx+=goal('lkhump')}
  if(sp.id==='laker'){const L=lengthIn(sp,w);gx+=goal('lk1');if(hl)gx+=goal('lktip');if(L>=30)gx+=goal('lk30');if(L>=36)gx+=goal('lk36');if(L>=40)gx+=goal('lk40')}
  if(sp.id==='whitefish'&&lengthIn(sp,w)>=24)gx+=goal('wf24');
+ if(sp.id==='burbot'){if(h>=18){gx+=goal('bb1');S.daily._bb=(S.daily._bb||0)+1;if(S.daily._bb>=3)gx+=goal('bb3')}if(hl)gx+=goal('bbtip');if(lengthIn(sp,w)>=30)gx+=goal('bb30')}
+ if(['laker','whitefish','cisco','burbot'].every(k=>S.log[k]))gx+=goal('muslam');
+ if(sp.id==='walleye'&&h>=18)gx+=goal('nightw');
  if(sp.id==='walleye'&&lengthIn(sp,w)>=28)gx+=goal('w8');
  if(sp.id==='walleye'&&lengthIn(sp,w)>=30)gx+=goal('w30');
  if(sp.id==='pike'&&lengthIn(sp,w)>=40&&S.lake==='pine')gx+=goal('pk40');
@@ -820,11 +841,16 @@ const fmtW=w=>{let lb=Math.floor(w),oz=Math.round((w-lb)*16);if(oz===16){lb++;oz
 function warmUp(){mode='pause';const from=S.time;S.cold=0;tickTime(60);save();
  playScene('warm',{title:'Too cold!',from,to:from+60,dur:4.2,btn:'Back to the ice',foot:'A windbreak or shelter keeps you out longer.',
   lines:[[0,'Fingers numb. Back to the truck...'],[.25,'Heater cranking.'],[.55,'Coffee from the thermos.'],[.85,'Warm again.']],done:closeM})}
-function endDay(){mode='pause';const d=S.daily;
- openM('',`<div class="card"><h2>Day ${S.day} is over</h2><p>The sun's down on ${LK().name}.</p><p class="wt">${d._n||0} fish</p><p>+${d._c||0}<i class="cn"></i> · +${Math.round(d._x||0)} XP</p>${find(BAITS,S.bait).daily?'<p class="sm">Your minnows won\'t keep overnight.</p>':''}${S.tu?'<p class="sm">You pull your tip-up for the night.</p>':''}<button id="bK">Sleep until dawn</button></div>`,true);
+// 6 PM with a lantern: stay for the night bite, or call it a day
+function duskCard(){openM('',`<div class="card"><h2>The sun's down</h2><canvas id="cc" width="120" height="50"></canvas><p>Light the lantern and fish until 10 PM?</p><p class="sm">${S.daily._n||0} fish so far today.${S.lake==='muskeg'?' Burbot wake up after dark.':S.lake==='pine'?' Walleye and crappie still feed after dark.':' Crappie still feed after dark.'}</p><button id="bK">Light the lantern</button><button id="bN">Call it a day</button></div>`,true);
+ const c=$('cc').getContext('2d');c.drawImage(SKY.night,20,60,120,50,0,0,120,50);PX(c,0,38,120,12,'#4a5878');PX(c,0,38,120,1,'#8fa0c4');
+ for(let y=0;y<50;y++)for(let x=20;x<100;x++){const d=Math.hypot(x-60,(y-30)*1.3);if(bay(x,y)<(34-d)/34){c.fillStyle='rgba(255,190,90,.4)';c.fillRect(x,y,1,1)}}lantern(c,60,40,1);
+ $('bK').onclick=()=>{S.lit=S.day;save();closeM();toast('The lantern\'s lit. Fish until 10 PM.')};$('bN').onclick=()=>{$('modal').hidden=true;endDay()}}
+function endDay(){mode='pause';const d=S.daily,late=lit();
+ openM('',`<div class="card"><h2>Day ${S.day} is over</h2><p>${late?`It's 10 PM on ${LK().name}. You turn down the lantern.`:`The sun's down on ${LK().name}.`}</p><p class="wt">${d._n||0} fish</p><p>+${d._c||0}<i class="cn"></i> · +${Math.round(d._x||0)} XP</p>${find(BAITS,S.bait).daily?'<p class="sm">Your minnows won\'t keep overnight.</p>':''}${S.tu?'<p class="sm">You pull your tip-up for the night.</p>':''}<button id="bK">Sleep until dawn</button></div>`,true);
  $('bK').onclick=()=>{S.tu=null;TU=null;S.day++;S.time=360;S.cold=0;S.daily={};for(const pr of [S.press,...Object.values(S.away).map(a=>a.press||{})])for(const p of Object.values(pr)){p.s=0;p.h=Math.max(0,p.h-4)}if(find(BAITS,S.bait).daily)S.bait='wax';fish=[];save();
-  playScene('night',{title:'Overnight',from:1080,to:1800,dur:5.5,btn:`Start day ${S.day}`,
-   lines:[[0,`Dusk settles over ${LK().name}.`],[.2,'Lights out in the ice house.'],[.45,'The ice booms in the cold.'],[.62,'Stars over the lake...'],[.84,`First light. Day ${S.day}.`]],
+  playScene('night',{title:'Overnight',from:late?LATE:DARK,to:1800,dur:5.5,dark:late,btn:`Start day ${S.day}`,
+   lines:[[0,late?`A quiet night on ${LK().name}.`:`Dusk settles over ${LK().name}.`],[.2,'Lights out in the ice house.'],[.45,'The ice booms in the cold.'],[.62,'Stars over the lake...'],[.84,`First light. Day ${S.day}.`]],
    done:()=>{closeM();toast(`Day ${S.day}. Dawn bite is on!`)}})}}
 
 /* In-between scenes: a few seconds of pixel art with the clock running, so warming up and sleeping feel like time
@@ -852,7 +878,7 @@ function drawWarm(c,p,t){const hr=(SC.from+60*p)/60,dusk=clamp((hr-15.5)/2,0,1);
  for(let i=0;i<6;i++){const k=((t*.7+i/6)%1),s=2+Math.floor(k*4);c.globalAlpha=.8*(1-k);PX(c,24-k*14-s/2,56-k*24,s,s,'#dfe5ec')}c.globalAlpha=1;
  // thermometer filling from blue to red
  PX(c,104,14,7,50,'#0b1222');PX(c,105,15,5,48,'#eef4fb');const f=Math.round(4+40*p);PX(c,106,62-f,3,f,mixC('#4a8ee0','#e04a4a',p));PX(c,103,62,9,8,'#0b1222');PX(c,104,63,7,6,mixC('#4a8ee0','#e04a4a',p))}
-function drawNight(c,p,t){const night=p<.2?p/.2:p>.8?1-(p-.8)/.2:1,dawn=clamp((p-.8)/.2,0,1);
+function drawNight(c,p,t){const night=p<.2&&!SC.dark?p/.2:p>.8?1-(p-.8)/.2:1,dawn=clamp((p-.8)/.2,0,1);
  const top=p<.5?mixC('#3a3f78','#0b1230',night):mixC('#5a86c4','#0b1230',night),bot=p<.5?mixC('#e9a070','#1b2b52',night):mixC('#f2b27a','#1b2b52',night);bandSky(c,top,bot,52);
  if(night>.2){c.globalAlpha=night;for(let i=0;i<22;i++){const sx=(i*53)%118+1,sy=(i*29)%44+2;PX(c,sx,sy,1,1,Math.sin(t*3+i)>.6?'#ffffff':'#a9b8d4')}c.globalAlpha=1}
  if(p>.08&&p<.9){const q=(p-.08)/.82;PX(c,6+100*q,34-26*Math.sin(Math.PI*q),5,5,'#ffe9a6')}
@@ -869,8 +895,10 @@ function drawNight(c,p,t){const night=p<.2?p/.2:p>.8?1-(p-.8)/.2:1,dawn=clamp((p
 
 /* ================= draw ================= */
 function drawSky(){const p=phase();g.drawImage(SKY.day,0,0);
- if(p.dawn>0){g.globalAlpha=p.dawn;g.drawImage(SKY.dawn,0,0)}if(p.dusk>0){g.globalAlpha=p.dusk;g.drawImage(SKY.dusk,0,0)}g.globalAlpha=1;
- const t=clamp((hr()-6)/12,0,1),sx=20+t*140,sy=124-Math.sin(Math.PI*t)*92,core=p.day>.5?'#fffbe8':'#fff0c8',glow=p.day>.5?'#fff4c0':'#ffd8a0';
+ if(p.dawn>0){g.globalAlpha=p.dawn;g.drawImage(SKY.dawn,0,0)}if(p.dusk+p.night>0){g.globalAlpha=Math.min(1,p.dusk+p.night);g.drawImage(SKY.dusk,0,0)}
+ if(p.night>0){g.globalAlpha=p.night;g.drawImage(SKY.night,0,0);g.globalAlpha=1; // the moon climbs out of the east through the evening
+  const q=clamp((hr()-18.2)/4,0,1),mx=14+q*34,my=118-Math.sin(q*1.4)*92;if(hr()>18.2)for(let y=-6;y<=6;y++)for(let x=-6;x<=6;x++)if(Math.hypot(x,y)<6.2&&Math.hypot(x-3,y+2)>4.6&&my+y<HZ)P(mx+x,my+y,1,1,'#f4ecd0')}g.globalAlpha=1;
+ const t=clamp((hr()-6)/12,0,1),sx=20+t*140,sy=124-Math.sin(Math.PI*t)*92+p.night*40,core=p.day>.5?'#fffbe8':'#fff0c8',glow=p.day>.5?'#fff4c0':'#ffd8a0';
  for(let y=-12;y<=12;y++)for(let x=-12;x<=12;x++){const d=Math.hypot(x,y),X=(sx+x)|0,Y=(sy+y)|0;if(Y>=HZ)continue;if(d<7)P(X,Y,1,1,core);else if(d<12&&bay(X,Y)<(12-d)/6)P(X,Y,1,1,glow)}}
 // the line leans across the hole toward the fish, and never leaves it
 const holeX=()=>F&&F.fin?0:clamp(vX*.14,-4,4);
@@ -969,7 +997,7 @@ function sput(x,y,v){x=Math.round(x);y=Math.round(y);if(x<1||y<1||x>=W-1||y>=SNH
  for(const o of [1,-1,W,-W]){const n=w*(.42+Math.random()*.25);if(n>SIB[k+o])SIB[k+o]=n}}
 function sonarFish(f){const sp=f.sp,L=Math.round(7+15*Math.sqrt(Math.min(f.w,30)/12)),hh=Math.max(1,L*sp.h*.48),me=F&&f===F.f,cx=me?SCX+fishX()-vFace*L*.45:sxF(f.x),cy=sdy(me?vD+.01:f.d),face=me?(vFace<0?-1:1):f.face||1;
  const fast=f.state==='charge'?3:f.state==='approach'||f.state==='leave'||f.state==='chase'||f.state==='rise'?1.8:1,beat=T*(4+4*fast)+f.ph*7,big=L>=13;
- const dors=sp.long?[[.66,.8]]:sp.id==='walleye'||sp.id==='perch'?[[.24,.4],[.48,.6]]:[[.28,.55]],pk=.55+.4*Math.min(1,Math.sqrt(f.w)/2.6);
+ const dors=sp.id==='burbot'?[[.42,.9]]:sp.long?[[.66,.8]]:sp.id==='walleye'||sp.id==='perch'?[[.24,.4],[.48,.6]]:[[.28,.55]],pk=.55+.4*Math.min(1,Math.sqrt(f.w)/2.6);
  const tail=.55+.45*Math.abs(Math.sin(beat)); // the tail's apparent size changes as it sweeps toward and away from the sonar
  for(let i=0;i<L;i++){const t=i/(L-1),x=face>0?cx+L/2-i:cx-L/2+i;
   const half=t<.2?hh*(.4+.6*t/.2):t<.82?hh*(1-.72*Math.pow((t-.2)/.62,1.3)):hh*.28;
@@ -1002,7 +1030,14 @@ function drawSonar(){SIB.fill(0);for(let i=0;i<500;i++)SNZ[(Math.random()*SNZ.le
  if(deep()){const bd=Math.max(0,Math.round(vD*LAKE));num(snv,bd,W-(bd>=10?26:18),17,'#ffe27a',2);snv.fillStyle='#ffe27a';snv.fillRect(W-7,17,1,4);snv.fillRect(W-8,21,3,3);snv.fillRect(W-7,24,1,2)}snv.fillStyle='#ffffff';snv.fillRect(W-8,6,3,1);snv.fillRect(W-8,4,1,6);snv.fillRect(W-4,3,1,7);snv.fillRect(W-5,5,3,1);
  for(const b of BUBS)if(b.t>0)bub(snv,sxF(b.fx)+b.dx+Math.sin(b.t*9+b.ph),sdy(b.fd)-4-b.t*22);
  g.drawImage(SNV,0,WT)}
+// the lantern, with a flickering mantle
+function lantern(c,x,y,f){const r=(X,Y,w,h,col)=>{c.fillStyle=col;c.fillRect(x+X,y+Y,w,h)};r(-1,-12,3,1,'#8a9099');r(-2,-11,1,3,'#8a9099');r(2,-11,1,3,'#8a9099');r(-2,-9,5,1,'#2f6a3a');r(-2,-8,5,5,f>.5?'#fff3c0':'#ffdf8a');r(-1,-7,3,3,'#ffffff');r(-3,-3,7,3,'#2f6a3a');r(-3,-3,7,1,'#4a8a55')}
+const LX=108,LY=ICE;
+// the dark outside the lantern's circle: drawn once, in dithered rings, then laid over the scene after sunset
+const NDARK=(()=>{const [c,x]=mk(W,WT),im=x.createImageData(W,WT),D=im.data;for(let y=0;y<WT;y++)for(let X=0;X<W;X++){const d=Math.hypot(X-LX,(y-(LY-7))*1.15),b=bay(X,y),k=(y*W+X)*4,z=clamp((d-12)/62,0,1),s=Math.floor(z*5+b)/5; // 0 by the lantern, 1 out in the dark
+ const sky=y<HZ?.35:1,a=s*.66*sky;if(s<.35&&y>=90){D[k]=255;D[k+1]=180;D[k+2]=80;D[k+3]=(.35-s)*150}else{D[k]=6;D[k+1]=8;D[k+2]=30;D[k+3]=a*255}}x.putImageData(im,0,0);return c})();
 function drawGear(){
+ if(lit()&&S.time>=DARK-40)lantern(g,LX,LY,Math.sin(T*9)+Math.sin(T*23)*.5+.6);
  if(S.shelter==='wind'){P(40,118,1,22,'#6b4226');P(58,118,1,22,'#6b4226');P(41,119,17,16,'#4a7a5a');P(41,119,17,1,'#6a9a7a');P(41,134,17,1,'#2f5a3e')}
  if(S.shelter==='flip'){P(48,104,52,36,'#3a3a46');P(50,106,48,32,'#2a4a8a');P(50,106,48,2,'#3a5aa0');P(56,118,10,8,'#ff9a3a')}
  if(S.tier>=1){P(133,130,11,1,'#3a4150');P(133,131,11,8,'#14171d');P(134,132,9,6,'#262b35');P(135,133,7,4,'#0b0d12');P(136,133,2,1,'#3ee05a');P(140,135,2,1,'#ff3b30');P(138,136,1,1,'#ffb02e');P(131,138,2,1,'#111');P(130,139,1,1,'#111')}
@@ -1047,8 +1082,9 @@ function draw(){
  drawGear();g.drawImage(MANC,MX,MY+((mode==='fight'&&(T*6|0)%2)?1:0));
  if(mode==='drill')drawAuger();else if(TU)drawTipup();else if(F&&F.hl)drawHandline();else drawRod();
  for(const s of SNOW)P(s.x,s.y,s.s,s.s,'#ffffff');
- const p=phase(),dark=Math.max(0,(hr()-17)/1)*.35+p.dusk*.12+p.dawn*.08;
+ const p=phase(),dark=(clamp(hr()-17,0,1)*.35+p.dusk*.12+p.dawn*.08)*(1-p.night);
  if(dark>0){g.fillStyle=`rgba(20,16,50,${dark})`;g.fillRect(0,0,W,v==='murk'?H:WT)}
+ if(p.night>0){g.globalAlpha=p.night;g.drawImage(NDARK,0,0);if(v==='murk'){g.fillStyle='rgba(4,6,24,.45)';g.fillRect(0,WT,W,H-WT)}g.globalAlpha=1;lantern(g,LX,LY,Math.sin(T*9)+Math.sin(T*23)*.5+.6)}
  if(mode==='fight')drawFight()}
 
 /* ================= HUD + UI ================= */
@@ -1100,7 +1136,7 @@ function shop(){
    S.leader?`<button data-k="ldr" aria-pressed="${!!S.useLeader}">${S.useLeader?'Tied on · take off':'Off · tie it on'}</button>`:buyBtn('ldr','ldr',LEADER.price,LEADER.rank))
   +'<h3>Tip-up</h3>'+row('Wooden tip-up','Your second line. Set it with a minnow on the lake map, then run over when the flag pops. Needs today\'s minnows.',S.tipup?'<span class="tag">Owned</span>':buyBtn('tip','tip',TIP.price,TIP.rank));
  if(shopTab==='elec')h+=ELEC.map((x,i)=>row(x.name,x.desc,i<=S.tier?'<span class="tag">Owned</span>':i===S.tier+1?buyBtn('elec',i,x.price,x.rank):'<span class="tag lk">Needs flasher</span>')).join('');
- if(shopTab==='shelter')h+=ownList('shelter',SHELTER,'shelters','shelter');
+ if(shopTab==='shelter')h+='<h3>Shelter</h3>'+ownList('shelter',SHELTER,'shelters','shelter')+'<h3>Light</h3>'+row('Lantern','Fish on past sundown, until 10 PM. Burbot only wake up after dark, and walleye and crappie keep feeding.',S.lantern?'<span class="tag">Owned</span>':buyBtn('lantern','lantern',LANTERN.price,LANTERN.rank));
  openM('Bait shop',h)}
 $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.tab){shopTab=t.dataset.tab;shop();return}
@@ -1117,6 +1153,7 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
  const lists={bait:[BAITS,'baits','bait'],lure:[LURES,'lures','lure'],rod:[RODS,'rods','rod'],line:[LINES,'lines','line'],shelter:[SHELTER,'shelters','shelter']};
  if(k==='ldr'){if(!S.leader){if(S.coins<LEADER.price||rank()<LEADER.rank)return;S.coins-=LEADER.price;S.leader=1;S.useLeader=1;sfx.buy();toast('Steel leader tied on.')}else S.useLeader=S.useLeader?0:1;save();hud();shop();return}
  if(k==='tip'){if(!S.tipup&&S.coins>=TIP.price&&rank()>=TIP.rank){S.coins-=TIP.price;S.tipup=1;save();sfx.buy();hud();shop();toast('Buy minnows, then set it from the lake map.')}return}
+ if(k==='lantern'){if(!S.lantern&&S.coins>=LANTERN.price&&rank()>=LANTERN.rank){S.coins-=LANTERN.price;S.lantern=1;save();sfx.buy();hud();shop();toast('At sundown you can light it and keep fishing.')}return}
  if(k==='elec'){const i=+id,x=ELEC[i];if(S.coins>=x.price&&i===S.tier+1&&rank()>=x.rank){S.coins-=x.price;S.tier=i;if(i===2)S.view='sonar';save();sfx.buy();hud();shop()}return}
  const [arr,own,cur]=lists[k],x=find(arr,id);if(S.coins<x.price||rank()<x.rank||(x.need&&!S.lic[x.need]))return;
  S.coins-=x.price;if(x.daily)S[x.id+'Day']=S.day;else S[own].push(x.id);S[cur]=x.id;save();sfx.buy();hud();shop()});
@@ -1192,7 +1229,7 @@ function lakeAct(a){const [act,id]=a.split(':'),l=LAKES[id];if(!l)return;
  if(act==='buy'){if(S.lic[id]||!lakeOK(l)||S.coins<l.lic)return;S.coins-=l.lic;S.lic[id]=1;save();sfx.buy();hud();toast(`${l.name} license bought! Drive over any time before dark.`,1);lakeMap();return}
  if(act==='go')travel(id)}
 function travel(to,force){const l=LAKES[to];if(!l||to===S.lake||prevMode!=='wait'||(l.lic&&!S.lic[to]))return;const mn=force?0:driveMin(l);
- if(!force&&S.time+mn>=1050){toast('Too late in the day to drive over. Go first thing tomorrow.');return}
+ if(!force&&S.time+mn>=(S.lantern?LATE:DARK)-30){toast('Too late in the day to drive over. Go first thing tomorrow.');return}
  if(S.tu){S.tu=null;toast('You pull your tip-up before you leave.')}
  S.away[S.lake]={loc:S.loc,press:S.press};const a=S.away[to]||{};delete S.away[to];S.lake=to;
  S.loc=a.loc&&locInfo(a.loc.x,a.loc.y)?a.loc:{...l.start};S.press=a.press||{};
@@ -1231,11 +1268,13 @@ const RULES=[
  ['Tap to stop the drop','In deep water your bait takes a few seconds to fall. Tap on the way down to stop it at any depth. Live sonar shows your bait\'s depth in yellow.'],
  ['Cisco hang in the middle','Cisco school up halfway down, a long way off the bottom. A bait on the bottom won\'t draw them. Stop it right at their level.'],
  ['Lake trout chase','A lake trout will follow your bait up 20 feet or more. Lift steadily, then stop and let it eat. They cruise at every depth, often right under the cisco.'],
+ ['Burbot own the night','Burbot lie on the bottom all day and wake up after dark. Light a lantern, put a minnow right on the sand or the rocks, and expect a slow, heavy pull. Four a day is the limit.'],
+ ['The night shift','Walleye and crappie feed after dark too. Sunfish, perch and pike go to sleep.'],
  ['Two lake trout a day','Minnesota\'s winter lake trout season opens in mid-January and runs through March, with a limit of two. After two, the rest go back down the hole.'],
  ['It\'s dark down there','Below 40 feet it\'s dim all day, so a glow jig earns its keep at noon.'],
  ['Suckers are for big fish','A sucker minnow is too big for anything but a pike, a musky or a big walleye. On a tip-up that means fewer flags and bigger fish.'],
 ];
-const MUSKEG_NOTES=[['Mid-lake hump','Rock hump · 26–60 ft','Lake trout push up onto it at dawn. Whitefish and perch work the top all day.'],['The trench','Deep trench · 60–100 ft','Cisco hang halfway down, and lake trout cruise around them at any depth. Whitefish on the bottom.'],['Pressure ridge','Ridge · 52–72 ft','Where two sheets of ice shove together. Cisco gather under the slabs, and lake trout follow. Drill beside it, never on it.'],['Sand bar','Sand bar · 44–55 ft','Whitefish root along the sand. Keep the bait close to the bottom.'],['Loon Island','Island rocks · 14–35 ft','Perch, walleye and the odd pike, like back home.'],['The open basin','Soft mud · 20–60 ft','Miles of nothing. Keep walking.']];
+const MUSKEG_NOTES=[['Mid-lake hump','Rock hump · 26–60 ft','Lake trout push up onto it at dawn. Whitefish and perch work the top all day.'],['The trench','Deep trench · 60–100 ft','Cisco hang halfway down, and lake trout cruise around them at any depth. Whitefish on the bottom.'],['Pressure ridge','Ridge · 52–72 ft','Where two sheets of ice shove together. Cisco gather under the slabs, and lake trout follow. Drill beside it, never on it.'],['Sand bar','Sand bar · 44–55 ft','Whitefish root along the sand. Keep the bait close to the bottom. The best burbot spot on the lake after dark.'],['Loon Island','Island rocks · 14–35 ft','Perch, walleye and the odd pike, like back home.'],['The open basin','Soft mud · 20–60 ft','Miles of nothing. Keep walking.']];
 const PINE_NOTES=[['The rock reef','Rock reef · 8–18 ft','Walleye and perch. Walleye ride up on top at dawn and dusk.'],['The narrows','Narrows with current · 11–19 ft','Walleye in the current, pike, and musky moving between the basins.'],['River mouth','River current · 6–11 ft','Walleye and pike feed where the river pushes in. The inlet itself stays open water: stay off it.'],['Cabbage bay','Cabbage weeds · 9–12 ft','Perch, crappie and pike in the weeds. Pike and musky hunt the outside edge.'],['Main basin','Deep basin · 25–34 ft','Crappie suspend here at dusk. Perch on the bottom, a few walleye.'],['The sand flat','Sand flat · 6–15 ft','Dead water. A perch school sometimes passes through.']];
 const POND=[['Dock flats','Dock · 8 ft','Sunfish all day, a few perch. Easy fishing for small fish.'],['Weed bay','Weed bed · 10–12 ft','Sunfish and crappie. Pike on the outer edge.'],['The 24 ft hole','Deep basin and drop-off · 13–24 ft','Perch on the bottom, crappie at dusk, walleye on the drop-off at dawn and dusk.'],['The middle of the pond','Mud flat · 8–11 ft','Dead water, except for the odd perch school passing through.']];
 /* Moving a save between copies of the game (the claude.ai test copy, the home-screen app, a new phone).
@@ -1281,18 +1320,18 @@ function devPanel(){const d=S.dev,tg=(k,n,desc)=>row(n,desc,`<button data-dev="t
  h+='<h3>Always on</h3>'+row('Unlimited coins and Rank 15','Buy anything in the shop.','');
  h+='<h3>Powers</h3>'+tg('nocold','No cold','Fish all day without walking back to warm up.')+tg('travel','Teleport','Walking on the map is instant and a new hole takes one crank.')+tg('fast','Fast bites','Fish show up and bite about 3 times as often.');
  h+='<h3>Lake</h3><div class="tabs">'+Object.values(LAKES).map(l=>`<button data-dev="lake:${l.id}" aria-pressed="${S.lake===l.id}">${l.name}</button>`).join('')+'</div>';
- h+='<h3>Jump to</h3><div class="tabs">'+[[390,'Dawn'],[720,'Midday'],[960,'Dusk']].map(([m,n])=>`<button data-dev="time:${m}">${n} · ${fmtT(m)}</button>`).join('')+'</div>';
+ h+='<h3>Jump to</h3><div class="tabs">'+[[390,'Dawn'],[720,'Midday'],[960,'Dusk'],[1140,'Night']].map(([m,n])=>`<button data-dev="time:${m}">${n} · ${fmtT(m)}</button>`).join('')+'</div>';
  h+='<h3>Tip-up</h3>'+(S.tu&&S.tu.flag==null?row('Pop the flag now','Trips your tip-up right away.','<button data-dev="flag">Pop it</button>'):S.tu?row('Pop the flag now','The flag is already up.',''):row('Pop the flag now','Set a tip-up on the lake map first.',''));
- h+='<h3>Sandbox</h3>'+row('Give me all the gear','Owns every bait, lure, rod, line, shelter, the tip-up and live sonar, plus today\'s minnows.','<button data-dev="gear">Do it</button>')
+ h+='<h3>Sandbox</h3>'+row('Give me all the gear','Owns every bait, lure, rod, line, shelter, the lantern, the tip-up and live sonar, plus today\'s minnows.','<button data-dev="gear">Do it</button>')
   +row('Start the sandbox over','Wipes the sandbox save only.','<button data-dev="reset">Reset</button>')
   +row('Back to my real game','Leaves dev mode. Tap the title 5 times to come back.','<button data-dev="exit">Leave</button>');
  openM('Dev mode',h)}
 function devAct(a){if(!DEV)return;
  if(a.startsWith('t:')){const k=a.slice(2);S.dev[k]=S.dev[k]?0:1}
- else if(a.startsWith('time:')){S.time=+a.slice(5);S.cold=0;S.daily={};fish=[];biter=null;biteStage='';lastCk='';toast(`It's ${fmtT(S.time)}`)}
+ else if(a.startsWith('time:')){S.time=+a.slice(5);if(S.time>=DARK){S.lantern=1;S.lit=S.day}else S.lit=0; /* the night jump comes with a lit lantern */S.cold=0;S.daily={};fish=[];biter=null;biteStage='';lastCk='';toast(`It's ${fmtT(S.time)}`)}
  else if(a.startsWith('lake:')){const id=a.slice(5);if(LAKES[id]&&id!==S.lake){S.lic[id]=1;prevMode='wait';F=null;TU=null;travel(id,true);return}}
  else if(a==='flag'){if(S.tu&&S.tu.flag==null){S.tu.calm=0;tuFlag(locInfo(S.tu.x,S.tu.y));save();closeM();return}}
- else if(a==='gear'){S.baits=BAITS.filter(x=>!x.daily).map(x=>x.id);S.lures=LURES.map(x=>x.id);S.rods=RODS.map(x=>x.id);S.lines=LINES.map(x=>x.id);S.shelters=SHELTER.map(x=>x.id);S.tier=2;S.tipup=1;S.leader=1;S.minnowDay=S.day;S.suckerDay=S.day;toast('All the gear is yours. Pick it in the shop.')}
+ else if(a==='gear'){S.baits=BAITS.filter(x=>!x.daily).map(x=>x.id);S.lures=LURES.map(x=>x.id);S.rods=RODS.map(x=>x.id);S.lines=LINES.map(x=>x.id);S.shelters=SHELTER.map(x=>x.id);S.tier=2;S.tipup=1;S.leader=1;S.lantern=1;S.minnowDay=S.day;S.suckerDay=S.day;toast('All the gear is yours. Pick it in the shop.')}
  else if(a==='reset'||a==='exit'){try{if(a==='reset')localStorage.removeItem(KEY);else localStorage.removeItem(DEVKEY)}catch(e){}location.reload();return}
  save();hud();devPanel()}
 $('bDev').hidden=!DEV;$('bDev').onclick=devPanel;
