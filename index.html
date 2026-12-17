@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.16-1951">
+<html lang="en" data-version="2026.12.16-2040">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -93,6 +93,11 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 .map canvas{width:100%;display:block;image-rendering:pixelated}
 .pin{position:absolute;transform:translate(-50%,-100%);font-size:.62em;min-height:30px;min-width:30px;padding:.15em .45em;white-space:nowrap}
 .pin.here{background:var(--gold);color:#241700}
+.pin.hot{outline:3px solid var(--gold);z-index:1}
+.tips{margin:.6em 0 0}.tips h3{margin:.3em 0 0}
+.tip{display:flex;gap:.6em;align-items:center;padding:.45em 0;border-bottom:2px solid #070b16}
+.tip canvas{flex:none;width:72px;image-rendering:pixelated}
+.tip p{margin:.1em 0 0;font-size:.78em;color:var(--dim)}
 .goal{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:2px solid #0d1830;font-size:.85em}
 .goal b{flex:none;width:1.2em;color:#9fe3a8}
 .goal.no b{color:#3a4a6a}
@@ -365,7 +370,7 @@ const lengthIn=(sp,w)=>Math.round(sp.lf*Math.cbrt(w));
 const DEVKEY='armchair-angler-devmode';let DEV=false;try{DEV=localStorage.getItem(DEVKEY)==='1'}catch(e){}
 const KEY=DEV?'armchair-angler-dev':'armchair-angler-v1',OLD_KEY='hardwater-v1';
 const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null,hints:'auto',holes:0,tuHooks:0,
- lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0});
+ lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0,tips:1});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||(DEV?null:localStorage.getItem(OLD_KEY)));if(s){
  if(!s.v){ // migrate v1 save
@@ -512,6 +517,51 @@ function fishSprite(sp,L,flip){const k=sp.id+L+(flip?'f':'');if(sprc[k])return s
  if(sp.id==='pumpkin'){x2.fillStyle='#d8302a';x2.fillRect(X(gx)-(flip?0:1),ey,2,2)}
  sprc[k]=c;return c}
 function upSprite(sp,L){const k='up'+sp.id+L;if(sprc[k])return sprc[k];const s=fishSprite(sp,L);const [r,x]=mk(s.height,s.width);x.translate(0,s.width);x.rotate(-Math.PI/2);x.drawImage(s,0,0);sprc[k]=r;return r}
+
+/* ================= word at the bait shop =================
+   Daily tips (2026-12-16, Devin's idea): a fish, a spot, a time of day and a bait. Nothing here is written by hand. Each tip is worked
+   out from the same numbers that decide the bites (what lives there, the time of day, what likes the bait), so it's always true, and a
+   new lake gets tips by itself. Tips only name baits you can buy today. They stay put all day (S.daily._tips) and change overnight.
+   No random numbers are drawn, so turning tips on or off never changes the fishing. S.tips: 1 = on, 0 = off (Settings). */
+const TIP_AT=[432,720,1038,1200],TIP_NOW=['until about 8:30 AM','until about 3:30 PM','until dark','until 10 PM'],TIP_LATER=['','from about 8:30 AM','from about 3:30 PM','after dark, by lantern'];
+const TIP_BAIT={wax:'wax worms',spikes:'spikes',minnow:'minnows',sucker:'sucker minnows'};
+const TIP_HOW={bluegill:'Small jigs, not spoons.',pumpkin:'Small jigs, not spoons.',perch:'Keep it near the bottom.',crappie:'They hang higher up, so lift it slowly.',walleye:'Keep it near the bottom.',pike:'They cruise the middle.',
+ musky:'Tie on a steel leader first.',laker:'They cruise at any depth.',whitefish:'Keep it right on the bottom.',cisco:'Stop the bait about halfway down.',burbot:'Keep it right on the bottom.'};
+const tipWin=()=>{const h=hr();return h<8.5?0:h<15.5?1:h<18?2:3};
+const tipFish=t=>t.big&&t.id==='walleye'?'Big walleye':t.id==='burbot'?'Burbot':t.id==='cisco'?'Cisco':SPI[t.id].name;
+const tipPin=t=>LK().pins.find(p=>p.id===t.pin)||LK().pins[0];
+const tipPlace=t=>{const n=tipPin(t).name;return n==='Loon Island'?n:'the '+n.replace(/^the /i,'').toLowerCase()};
+// how good every marked spot is for every fish, with every bait in reach, at that time of day
+function tipTable(w){const t0=S.time,all={},best={};S.time=TIP_AT[w];
+ try{const bs=BAITS.filter(b=>rank()>=b.rank&&(b.daily?dayBait(b.id):S.baits.includes(b.id))||rank()>=b.rank&&S.coins>=b.price);
+  for(const p of LK().pins){const info=locInfo(p.x,p.y),ws=Object.entries(info.sp).map(([id,n])=>[id,spW(id,n)*act(SPI[id])]),sum=ws.reduce((a,x)=>a+x[1],0);
+   for(const b of bs){const rs=ws.map(([id,n])=>[id,info.life*nightLife(info)*n/sum*clamp((b.aff[id]||0)*1.1*Math.sqrt(act(SPI[id])),0,.92)*(SPI[id].picky||1)]),tot=rs.reduce((a,x)=>a+x[1],0);
+    for(const [id,r] of rs){const v=r+.2*tot,q=all[id]=all[id]||{};if(!q[p.id]||v>q[p.id].v)q[p.id]={id,pin:p.id,bait:b.id,r,v}}}}}
+ finally{S.time=t0}
+ // spots that are nearly as good as the best one take turns
+ for(const id in all){const q=Object.values(all[id]),m=Math.max(...q.map(t=>t.v)),near=q.filter(t=>t.v>=.75*m);best[id]=near[hash(S.day*3.1+w*5.7,id.length*2.9+.13)*near.length|0]}
+ return best}
+function tipFor(w){const c=S.daily._tips||(S.daily._tips={}),k=S.lake+w;if(c[k])return c[k];
+ const best=tipTable(w),u=hash(S.day*1.7+w*13.3,S.lake.length*5.1+.37),u2=hash(S.day*2.3+w*7.9,S.lake.length*3.7+.61),keep=t=>c[k]={id:t.id,pin:t.pin,bait:t.bait,big:t.big||0};
+ // working toward the next lake: some days the talk is about the fish you still need (and more of it after a run of bad luck)
+ if(S.lake==='pine'&&rank()>=8){const bt=S.coins>=40||dayBait('sucker')?'sucker':'minnow';
+  if(!S.goals.w8&&(w===0||w===2)&&(u2<.25||S.wMiss>=3))return keep({id:'walleye',pin:'reef',bait:bt,big:1});
+  if(!S.goals.mu1&&best.musky&&u2>.88)return keep({id:'musky',pin:'narrows',bait:bt})}
+ if(S.lake==='muskeg'&&best.laker&&w<3&&u2>.7)return keep(best.laker); // too picky to win on numbers, but it's what people drive there for
+ const prev=c[S.lake+(w-1)],top=Math.max(...Object.values(best).map(t=>t.r));
+ let L=Object.values(best).filter(t=>t.r>=.3*top);if(prev&&L.length>1)L=L.filter(t=>t.id!==prev.id);
+ const wt=t=>t.r/top*(S.log[t.id]?1:2.5);let r=u*L.reduce((a,t)=>a+wt(t),0);
+ for(const t of L){r-=wt(t);if(r<=0)return keep(t)}return keep(L[L.length-1])}
+function tipBox(){if(!S.tips)return '';const w=tipWin(),ws=[w];if(w<2||w===2&&S.lantern)ws.push(w+1);
+ return `<div class="tips"><h3>Word at the bait shop</h3>${ws.map((x,i)=>{const t=tipFor(x),p=tipPin(t),pr=S.press[locInfo(p.x,p.y).key],tired=pr&&clamp(1-(pr.h*.09+pr.s*.035),.15,1)<.5;
+  return `<div class="tip"><canvas data-fish="${t.id}"></canvas><div><b>${tipFish(t)}</b> at ${esc(tipPlace(t))}<p>${i?TIP_LATER[x]:TIP_NOW[x]}, on ${TIP_BAIT[t.bait]}. ${!i&&tired?'That hole is about fished out, so drill a little way off.':TIP_HOW[t.id]||''}</p></div></div>`}).join('')}</div>`}
+function tipPaint(){document.querySelectorAll('.tip canvas').forEach(c=>{const s=fishSprite(SPI[c.dataset.fish],SPI[c.dataset.fish].len*.5|0);c.width=36;c.height=Math.max(12,s.height);c.getContext('2d').drawImage(s,(36-s.width)/2|0,(c.height-s.height)/2|0)})}
+// a long quiet stretch: one nudge per spot and time of day
+function slowNudge(){const w=tipWin(),d=S.daily._slow||(S.daily._slow={}),k=w+spot().type;if(!S.tips||d[k])return;d[k]=1;
+ const t=tipFor(w),p=tipPin(t),there=locInfo(p.x,p.y).type===spot().type,f=tipFish(t);
+ if(!there)toast(`Slow here? ${f} ${t.id==='musky'?'have been seen':'are biting'} at ${tipPlace(t)}. Bring ${TIP_BAIT[t.bait]}.`,1,4200);
+ else if(S.bait!==t.bait&&(bait().aff[t.id]||0)<(find(BAITS,t.bait).aff[t.id]||0))toast(`Slow? Word is the ${f.toLowerCase()} here want ${TIP_BAIT[t.bait]}.`,1,4200);
+ else if(pressure()<.6)toast('This hole is about fished out. Drill a fresh one nearby.',1,3200)}
 
 /* ================= audio ================= */
 let ac=null,mute=false;
@@ -706,7 +756,7 @@ function update(dt){
   const pm=pressure(),sp=spot();spawnT-=dt*BITE_PACE*(1+taps.length*.3)*pm*sp.life*nightLife(sp)*(devOn('fast')?3:1);if(spawnT<=0){if(fish.length<4)spawn();spawnT=rnd(3,8)}
   // a roaming school of perch sometimes cruises across open flats
   if(sp.school&&fish.length<2&&Math.random()<dt*.006){const side=Math.random()<.5?-1:1;for(let i=0;i<4;i++){const f={sp:SPI.perch,w:rnd(.25,.9),x:side*(1.2+i*.07),d:rnd(.78,.94),vx:-side*.11,state:'roam',t:0,ph:rnd(0,6),face:-side,dur:0};fish.push(f)}}
-  quietT+=dt;
+  quietT+=dt;if(quietT>80&&!biter)slowNudge();
   if(biter){biteT-=dt;
    // the up-biter swims up with the bait: it rises on its own and the line goes slack
    if(biteStage==='slack'&&biter.t<.6)liftD=Math.min(liftMax,liftD+1.3*FT*dt);
@@ -799,8 +849,8 @@ function finaleTap(){const Fi=F;if(Math.abs(Fi.fx)<FIN_WIN*winNow()){land();retu
 
 /* ================= catch, xp, goals, day ================= */
 let toastQ=[],toastOn=false;
-function toast(t,gold){toastQ.push([t,gold]);if(!toastOn)nextToast()}
-function nextToast(){const n=toastQ.shift();const e=$('toast');if(!n){toastOn=false;e.classList.remove('on');return}toastOn=true;e.textContent=n[0];e.className='on'+(n[1]?' gold':'');setTimeout(()=>{e.classList.remove('on');setTimeout(nextToast,220)},n[1]?2200:1500)}
+function toast(t,gold,ms){toastQ.push([t,gold,ms]);if(!toastOn)nextToast()}
+function nextToast(){const n=toastQ.shift();const e=$('toast');if(!n){toastOn=false;e.classList.remove('on');return}toastOn=true;e.textContent=n[0];e.className='on'+(n[1]?' gold':'');setTimeout(()=>{e.classList.remove('on');setTimeout(nextToast,220)},n[2]||(n[1]?2200:1500))}
 function gainXP(x){const r0=rank();S.xp+=Math.round(x);const r1=rank();if(r1>r0){sfx.rank();toast(`Rank up! Rank ${r1}${RANK_UNLOCK[r1]?': '+RANK_UNLOCK[r1]:''}`,1)}return Math.round(x)}
 function goal(id){if(S.goals[id])return 0;const gl=GOALS.find(x=>x.id===id);S.goals[id]=1;if(gl.c)S.coins+=gl.c;toast(`Goal: ${gl.name} +${gl.xp} XP${gl.c?` +${gl.c} coins`:''}`,1);return gl.xp}
 function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100)/100,full=!!sp.limit&&(S.daily[sp.id]||0)>=sp.limit,rel=!!sp.release||full,val=rel?0:Math.round(sp.base+sp.per*w);
@@ -863,7 +913,7 @@ function duskCard(){openM('',`<div class="card"><h2>The sun's down</h2><canvas i
 function endDay(){mode='pause';const d=S.daily,late=lit();
  openM('',`<div class="card"><h2>Day ${S.day} is over</h2><p>${late?`It's 10 PM on ${LK().name}. You turn down the lantern.`:`The sun's down on ${LK().name}.`}</p><p class="wt">${d._n||0} fish</p><p>+${d._c||0}<i class="cn"></i> · +${Math.round(d._x||0)} XP</p>${find(BAITS,S.bait).daily?'<p class="sm">Your minnows won\'t keep overnight.</p>':''}${S.tu?'<p class="sm">You pull your tip-up for the night.</p>':''}<button id="bK">Sleep until dawn</button></div>`,true);
  $('bK').onclick=()=>{wNight();S.tu=null;TU=null;S.day++;S.time=360;S.cold=0;S.daily={};for(const pr of [S.press,...Object.values(S.away).map(a=>a.press||{})])for(const p of Object.values(pr)){p.s=0;p.h=Math.max(0,p.h-4)}if(find(BAITS,S.bait).daily)S.bait='wax';fish=[];save();
-  playScene('night',{title:'Overnight',from:late?LATE:DARK,to:1800,dur:5.5,dark:late,btn:`Start day ${S.day}`,
+  playScene('night',{title:'Overnight',from:late?LATE:DARK,to:1800,dur:5.5,dark:late,btn:`Start day ${S.day}`,foot:S.tips?`Word at the bait shop: ${tipFish(tipFor(0)).toLowerCase()} at ${esc(tipPlace(tipFor(0)))} this morning, on ${TIP_BAIT[tipFor(0).bait]}.`:'',
    lines:[[0,late?`A quiet night on ${LK().name}.`:`Dusk settles over ${LK().name}.`],[.2,'Lights out in the ice house.'],[.45,'The ice booms in the cold.'],[.62,'Stars over the lake...'],[.84,`First light. Day ${S.day}.`]],
    done:()=>{closeM();toast(`Day ${S.day}. Dawn bite is on!`)}})}}
 
@@ -1142,7 +1192,7 @@ function ownList(kind,arr,ownKey,curKey){return arr.map(x=>{const own=S[ownKey].
 function shop(){
  const tabs=[['bait','Bait'],['lure','Lures'],['rod','Rods + line'],['elec','Electronics'],['shelter','Shelter']];
  let h=`<p style="margin:.4em 0 0">You have ${price(S.coins)} · Rank ${rank()}</p><div class="tabs">${tabs.map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k===shopTab}">${n}</button>`).join('')}</div>`;
- if(shopTab==='bait')h+=BAITS.map(x=>{const own=x.daily?dayBait(x.id):S.baits.includes(x.id),use=S.bait===x.id;
+ if(shopTab==='bait')h+=tipBox()+BAITS.map(x=>{const own=x.daily?dayBait(x.id):S.baits.includes(x.id),use=S.bait===x.id;
   return row(x.name+(x.daily?` (${x.price}c a day)`:''),x.desc,use?'<span class="tag">In use</span>':own?`<button data-k="use" data-c="bait" data-id="${x.id}">Use</button>`:buyBtn('bait',x.id,x.price,x.rank))}).join('');
  if(shopTab==='lure')h+=ownList('lure',LURES,'lures','lure');
  if(shopTab==='rod')h+='<h3>Rods</h3>'+ownList('rod',RODS,'rods','rod')+'<h3>Line</h3>'+ownList('line',LINES,'lines','line')
@@ -1151,7 +1201,7 @@ function shop(){
   +'<h3>Tip-up</h3>'+row('Wooden tip-up','Your second line. Set it with a minnow on the lake map, then run over when the flag pops. Needs today\'s minnows.',S.tipup?'<span class="tag">Owned</span>':buyBtn('tip','tip',TIP.price,TIP.rank));
  if(shopTab==='elec')h+=ELEC.map((x,i)=>row(x.name,x.desc,i<=S.tier?'<span class="tag">Owned</span>':i===S.tier+1?buyBtn('elec',i,x.price,x.rank):'<span class="tag lk">Needs flasher</span>')).join('');
  if(shopTab==='shelter')h+='<h3>Shelter</h3>'+ownList('shelter',SHELTER,'shelters','shelter')+'<h3>Light</h3>'+row('Lantern','Fish on past sundown, until 10 PM. Burbot only wake up after dark, and walleye and crappie keep feeding.',S.lantern?'<span class="tag">Owned</span>':buyBtn('lantern','lantern',LANTERN.price,LANTERN.rank));
- openM('Bait shop',h)}
+ openM('Bait shop',h);tipPaint()}
 $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.tab){shopTab=t.dataset.tab;shop();return}
  if(t.dataset.go){goSpot(t.dataset.go);return}
@@ -1161,6 +1211,7 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
  if(t.dataset.dev){devAct(t.dataset.dev);return}
  if(t.dataset.jt){jTab=t.dataset.jt;journal();return}
  if(t.dataset.sv){saveAct(t.dataset.sv);return}
+ if(t.dataset.tp){S.tips=+t.dataset.tp;save();journal();return}
  if(t.dataset.hs){S.hints=t.dataset.hs;save();lastHint='';journal();return}
  const k=t.dataset.k,id=t.dataset.id;if(!k)return;
  if(k==='use'){S[t.dataset.c]=id;save();hud();shop();return}
@@ -1229,12 +1280,13 @@ function drawMap(){const c=$('mapc');if(!c)return;c.width=120;c.height=80;const 
   const btns=(here?'<span class="tag">You\'re here</span>':`<button data-go="pick">${devOn('travel')?'Teleport':`Walk · ${mn} min`}</button>`)+(canTU&&inTU?`<button data-tu="set">Set tip-up · ${runMin(S.loc,pick)*2+5} min</button>`:'');
   el.innerHTML=row(`${info.name} · ${info.ft} ft`,`${info.name!==info.kind?info.kind:'Unnamed spot'}${(S.press[info.key]||{s:0}).s>3?' · fished hard today':''}${pullTU&&!here?' · too far from your tip-up, you\'d pull it on the way':''}`,`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${btns}</div>`)}}
 function lakeMap(){pick=null;
- let h=`<p class="sm" style="margin:.3em 0 0">${LK().name} · Day ${S.day} · ${fmtT(S.time)} · you're at ${esc(spot().name)}</p><div class="map"><canvas id="mapc"></canvas>${LK().pins.map(p=>`<button class="pin" data-pin="${p.id}" style="left:${p.x/120*100}%;top:${(p.y-2)/80*100}%">${esc(p.name)}</button>`).join('')}</div><div id="pickrow"></div><div id="turow"></div>`;
+ const hot=S.tips?tipFor(tipWin()).pin:'';
+ let h=`<p class="sm" style="margin:.3em 0 0">${LK().name} · Day ${S.day} · ${fmtT(S.time)} · you're at ${esc(spot().name)}</p><div class="map"><canvas id="mapc"></canvas>${LK().pins.map(p=>`<button class="pin${p.id===hot?' hot':''}" data-pin="${p.id}" style="left:${p.x/120*100}%;top:${(p.y-2)/80*100}%">${esc(p.name)}</button>`).join('')}</div><div id="pickrow"></div>${tipBox()}<div id="turow"></div>`;
  h+=`<h3>Other lakes</h3>`+Object.values(LAKES).filter(l=>l.id!==S.lake).map(l=>{const own=!l.lic||S.lic[l.id],ok=lakeOK(l),mn=driveMin(l);
   const right=own?(prevMode==='wait'?`<button data-lk="go:${l.id}">${devOn('travel')?'Teleport':`Drive · ${mn} min`}</button>`:'<span class="tag">Licensed</span>')
    :ok?`<button data-lk="buy:${l.id}" ${S.coins<l.lic?'disabled':''}>License · ${price(l.lic)}</button>`:'<span class="tag lk">Locked</span>';
   return row(l.name,l.fish+'.'+(own?'':` Needs Rank ${l.rank}, ${l.keyText} and a ${l.lic}c license.`),right)}).join('');
- openM('Lake map',h);drawMap();
+ openM('Lake map',h);drawMap();tipPaint();
  $('mapc').addEventListener('pointerdown',e=>{const r=e.target.getBoundingClientRect();pick={x:Math.round((e.clientX-r.left)/r.width*120),y:Math.round((e.clientY-r.top)/r.height*80)};drawMap()})}
 // Travel between lakes. Each lake keeps where you were standing and how hard you fished each spot (S.away holds the lakes you're not on).
 const lakeOK=l=>rank()>=(l.rank||1)&&(!l.keys||!!l.keys());
@@ -1299,6 +1351,7 @@ function readCode(t){t=(t||'').replace(/\s+/g,'');if(!t.startsWith('AA1-'))retur
 let pendingLoad=null;
 function saveTab(){const who=DEV?'this dev sandbox':'this copy of the game',hs=S.hints||'auto';
  return `<h3>Word hints</h3><p class="sm">The words in the middle of the screen. Auto drops each one once you've done that thing a few times.</p><div class="tabs">${[['auto','Auto'],['always','Always'],['off','Off']].map(([k,n])=>`<button data-hs="${k}" aria-pressed="${k===hs}">${n}</button>`).join('')}</div>
+ <h3>Bait shop tips</h3><p class="sm">A fish, a spot, a time and a bait, on the map and in the shop, plus a nudge when the bite goes slow.</p><div class="tabs">${[[1,'On'],[0,'Off']].map(([k,n])=>`<button data-tp="${k}" aria-pressed="${k===(S.tips?1:0)}">${n}</button>`).join('')}</div>
  <h3>Move my save</h3><p class="sm" style="margin:.3em 0 0">Your progress is saved in ${who} only. To move it, copy your save here, then load it in the other copy (the home-screen app, the Claude test copy, or a new phone).</p>
  <h4>Copy my save</h4><div class="tabs"><button data-sv="copy">Copy my save</button></div><textarea id="svOut" readonly rows="3" hidden></textarea><p class="sm" id="svMsg"></p>
  <h4>Load a save</h4><p class="sm">Paste a save code below. It replaces the game in ${who}.</p><textarea id="svIn" rows="3" placeholder="AA1-..."></textarea>
