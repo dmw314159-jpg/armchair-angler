@@ -4,7 +4,7 @@
    and drop the old copy. The save is not in here: it lives in localStorage ("armchair-angler-v1"), and an update never touches it.
    Every cache name starts with "armchairangler-". All the Book apps share one website (dmw314159-jpg.github.io), so a
    shared name would let one app delete another app's offline copy. */
-const VERSION = "2026.12.15-2340";
+const VERSION = "2026.12.16-1848";
 const CACHE = "armchairangler-" + VERSION;
 const FONTS = "armchairangler-fonts"; // Google Fonts, the Pixelify Sans pixel font, cached the first time they load
 const FILES = ["./", "index.html", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"];
