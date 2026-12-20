@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.16-2042">
+<html lang="en" data-version="2026.12.19-2250">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -329,6 +329,7 @@ const GOALS=[
  {id:'tip1',name:'Catch a fish on a tip-up',xp:80},
  {id:'tippk',name:'A pike over 5 lb on a tip-up',xp:150,c:50},
  // Pine Narrows (shown once you hold the license)
+ {id:'junk5',name:'Junk drawer: find 5 kinds of junk',xp:60},
  {id:'pine',name:'Catch a fish at Pine Narrows',xp:100,lake:'pine'},
  {id:'reefw',name:'A walleye on the rock reef at dawn or dusk',xp:150,lake:'pine'},
  {id:'curr',name:'A walleye where the current runs (narrows or river mouth)',xp:150,lake:'pine'},
@@ -370,7 +371,7 @@ const lengthIn=(sp,w)=>Math.round(sp.lf*Math.cbrt(w));
 const DEVKEY='armchair-angler-devmode';let DEV=false;try{DEV=localStorage.getItem(DEVKEY)==='1'}catch(e){}
 const KEY=DEV?'armchair-angler-dev':'armchair-angler-v1',OLD_KEY='hardwater-v1';
 const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null,hints:'auto',holes:0,tuHooks:0,
- lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0,tips:1});
+ lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0,tips:1,junk:{}});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||(DEV?null:localStorage.getItem(OLD_KEY)));if(s){
  if(!s.v){ // migrate v1 save
@@ -518,6 +519,63 @@ function fishSprite(sp,L,flip){const k=sp.id+L+(flip?'f':'');if(sprc[k])return s
  sprc[k]=c;return c}
 function upSprite(sp,L){const k='up'+sp.id+L;if(sprc[k])return sprc[k];const s=fishSprite(sp,L);const [r,x]=mk(s.height,s.width);x.translate(0,s.width);x.rotate(-Math.PI/2);x.drawImage(s,0,0);sprc[k]=r;return r}
 
+/* ================= junk off the bottom =================
+   Devin's idea (2026-12-19): now and then the bait settles on the bottom and hooks something that isn't a fish. It comes up as
+   dead weight: no runs, no head shakes, and no hole finale. Heavy junk can still snap light line if you crank on it. The roll uses
+   hash(), never Math.random(), so the fish stay the same fish for fish. JUNK_P is the chance each time the bait settles on bottom. */
+let JUNK_P=1/80,jN=0,junkIn=0;
+const JPAL={k:'#1a1a1f',b:'#6b4226',B:'#4a2c18',s:'#2a2a2a',g:'#6d7480',G:'#aab3bf',w:'#e8eef5',r:'#8a4a2a',R:'#c8323c',y:'#c9a046',Y:'#ffd84a',o:'#e8732c',l:'#2f6f9e',c:'#cfd8e0',d:'#3a4150',n:'#3a7a5a'};
+const JUNK=[
+ {id:'boot',name:'Old boot',w:3,lk:'*',p:3,c:0,line:'Size 11, laces still tied. The other one is down there somewhere.',
+  px:['...kkkkk.....','...kbbbk.....','...kbBbk.....','...kbbbk.....','...kbBbk.....','...kbbbbk....','..kbbbbbbkk..','..kbbbbbbbbk.','..kbbbbbbbbbk','..kssssssssk.','...kkkkkkkk..']},
+ {id:'can',name:'Rusty can',w:.5,lk:'*',p:3,c:0,line:'Older than you are. Not worth anything, just old.',
+  px:['.kkkkk.','kGGGGGk','kRRRRRk','kRwwwRk','kRRRRRk','krRrRrk','kRRRRRk','kGGGGGk','.kkkkk.']},
+ {id:'tackle',name:'Waterlogged tackle box',w:6,lk:'*',p:1,c:12,line:'Full of lake water, but there are a few coins rattling in the bottom tray.',
+  px:['....kkkkk....','....k...k....','kkkkkkkkkkkkk','knnnnnnnnnnnk','knnnnykynnnnk','kkkkkkkkkkkkk','knnnnnnnnnnnk','knnnnnnnnnnnk','kkkkkkkkkkkkk']},
+ {id:'duck',name:'Rubber duck',w:.1,lk:'mill',p:1,c:0,line:'It\'s been waiting down there for you.',
+  px:['...kkk.....','..kYYYk....','..kYkYk....','.koYYYYk.kk','..kkYYYYkYk','..kYYYYYYYk','..kYYYYYYk.','...kkkkkk..']},
+ {id:'glasses',name:'Sunglasses',w:.2,lk:'mill',p:1.5,c:2,line:'Somebody dropped these down a hole last March. They still look pretty cool.',
+  px:['kkkkkkkkkkkkk','kdddk...kdddk','kdldk...kdldk','.kdk.....kdk.']},
+ {id:'phone',name:'"Waterproof" phone',w:.4,lk:'mill',p:1,c:0,line:'"Waterproof," the box said. It lied.',
+  px:['kkkkkkk','kdddddk','kdllldk','kdllldk','kdllldk','kdllldk','kdllldk','kdllldk','kdddddk','kddGddk','kkkkkkk']},
+ {id:'tire',name:'Bald tire',w:18,lk:'mill pine',p:1.5,c:0,line:'It should never fit through an 8-inch hole. It did anyway.',
+  px:['...kkkkkk...','..kddddddk..','.kdgkkkkgdk.','kdgk....kgdk','kdk......kdk','kdk......kdk','kdk......kdk','kdk......kdk','kdgk....kgdk','.kdgkkkkgdk.','..kddddddk..','...kkkkkk...']},
+ {id:'hubcap',name:'Pickup hubcap',w:3,lk:'pine',p:1.5,c:0,line:'Off a pickup that drove out a week too early. Everyone at the bait shop knows the story.',
+  px:['...kkkkk...','..kcGcGck..','.kcGcccGck.','kcccGcGccck','kGcckdkccGk','kccGdddGcck','kGcckdkccGk','kcccGcGccck','.kcGcccGck.','..kcGcGck..','...kkkkk...']},
+ {id:'anchor',name:'Boat anchor',w:14,lk:'pine muskeg',p:.8,c:10,line:'Somebody\'s boat floated off without it last summer. The scrap yard gives you a few coins.',
+  px:['.....k.....','....kgk....','.....g.....','..kkkgkkk..','.....r.....','.....g.....','.....r.....','k....g....k','gk...g...kg','.gr..g..rg.','..ggrgrgg..']},
+ {id:'tipup',name:'Someone else\'s tip-up',w:2,lk:'pine muskeg',p:1.2,c:6,line:'The flag still works. The minnow is long gone. The bait shop pays a small reward for it.',
+  px:['...kok...','...koook.','...kook..','...kk....','....b....','....b....','kbbbbbbbk','....b....','....b....','....b....','...kbk...','...kyk...','....k....']},
+ {id:'rod',name:'Rod and reel',w:2,lk:'pine muskeg',p:.7,c:15,line:'A whole rod and reel. Somebody had a very bad day. The bait shop buys it off you.',
+  px:['bbbbbbbkkkkkkkkkkkkk','.....kGGk...........','.....kGGk...........','......kk............']},
+ {id:'lantern',name:'Brass lantern',w:4,lk:'muskeg',p:1,c:8,line:'Full of sand and older than the cabin. An antique dealer in town gives you a few coins.',
+  px:['...kkk...','..k...k..','...kyk...','..kyyyk..','.kkkkkkk.','.kwyyywk.','.kwyoywk.','.kwyyywk.','.kkkkkkk.','..kyyyk..','.kyyyyyk.','kkkkkkkkk']}];
+function junkSprite(it){const k='junk'+it.id;if(sprc[k])return sprc[k];const w=Math.max(...it.px.map(r=>r.length)),[c,x]=mk(w,it.px.length);
+ it.px.forEach((r,y)=>[...r].forEach((ch,X)=>{if(JPAL[ch]){x.fillStyle=JPAL[ch];x.fillRect(X,y,1,1)}}));sprc[k]=c;return c}
+// the same picture with a pale 1-pixel edge, so dark junk shows up against dark water and the dark card
+function junkLit(it){const k='junkL'+it.id;if(sprc[k])return sprc[k];const s=junkSprite(it),w=s.width+2,h=s.height+2,[c,x]=mk(w,h),d=s.getContext('2d').getImageData(0,0,s.width,s.height).data;
+ const on=(X,Y)=>X>=0&&Y>=0&&X<s.width&&Y<s.height&&d[(Y*s.width+X)*4+3]>0;x.fillStyle='rgba(214,230,245,.75)';
+ for(let Y=-1;Y<=s.height;Y++)for(let X=-1;X<=s.width;X++)if(!on(X,Y)&&(on(X-1,Y)||on(X+1,Y)||on(X,Y-1)||on(X,Y+1)))x.fillRect(X+1,Y+1,1,1);
+ x.drawImage(s,1,1);sprc[k]=c;return c}
+// called each time the bait settles on the bottom: a deep-water drop landing, or a fresh bait in shallow water
+function junkCheck(){if(!JUNK_P||!caughtTotal())return;jN++;if(hash(jN*3.71+S.day*.31,S.time*.0137+.5)<JUNK_P)junkIn=1.5}
+function startJunk(){const here=JUNK.filter(j=>j.lk==='*'||j.lk.split(' ').includes(S.lake)),tot=here.reduce((a,j)=>a+j.p,0);
+ let r=hash(jN*17.17+3.3,S.day*7.7+S.time*.0071)*tot,it=here[0];for(const j of here){r-=j.p;if(r<=0){it=j;break}}
+ F={f:{sp:{id:'junk'},w:it.w,x:0,d:lureD},junk:it,pw:0,dist:1,ten:.35,stam:1,mode:'steady',mt:99,red:0,slack:0,fin:false,bo:0};biter=null;mode='fight';holding=true;sfx.hook();
+ toast(it.w>=5?'Snagged? No... it\'s coming up. Something heavy.':'Something\'s on, but it isn\'t fighting back...')}
+// dead weight: steady pull, it sinks back if you stop reeling, and heavy junk can snap light line
+function junkFight(dt){const Fi=F,it=Fi.junk,pull=.12+.36*Math.min(1,it.w/18)+Math.sin(T*1.7)*.02,depthK=clamp(14/(LAKE*LB),.6,1.6);
+ const target=clamp((holding?.42:.1)+pull*(holding?1:.55),0,1.25);Fi.ten+=(target-Fi.ten)*Math.min(1,dt*4);
+ if(holding)Fi.dist-=dt*(.1-.04*Math.min(1,it.w/18))*reelNow()*depthK;else Fi.dist+=dt*.03*depthK;Fi.dist=clamp(Fi.dist,0,1);
+ if(Fi.ten>snapNow()){Fi.red+=dt;if(Fi.red>.45){lost(it.w>=5?'Snap! Whatever it was, it was heavy.':'Snap! Too much tension.');return}}else Fi.red=Math.max(0,Fi.red-dt*2);
+ lureD=LB*Fi.dist;Fi.f.x=0;Fi.f.d=lureD+.01;if(holding){tickT-=dt;if(tickT<=0){sfx.tick();tickT=.12}}
+ if(Fi.dist<=0)landJunk()}
+function landJunk(){const it=F.junk,n=S.junk[it.id]||0;S.junk[it.id]=n+1;F=null;mode='pause';holding=false;resetBait(true);
+ S.coins+=it.c;let xp=n?0:15;if(Object.keys(S.junk).length>=5)xp+=goal('junk5');const xg=xp?gainXP(xp):0;sfx.catch();save();hud();
+ openM('',`<div class="card"><span class="badge">${n?'Junk!':'New for the junk drawer!'}</span><canvas id="cc"></canvas><h2>${esc(it.name)}</h2><p class="wt">about ${fmtW(it.w)}</p><p>${esc(it.line)}</p>${it.c?`<p>+${it.c}<i class="cn"></i></p>`:''}<p class="sm">${xg?`+${xg} XP · `:''}${Object.keys(S.junk).length} of ${JUNK.length} kinds in your junk drawer</p><button id="bK">Keep fishing</button></div>`,true);
+ const s=junkLit(it),c=$('cc'),z=3;c.height=s.height*z+12;c.width=Math.max(Math.round(c.height*2.4),s.width*z+12);const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(s,(c.width-s.width*z)/2|0,6,s.width*z,s.height*z);
+ $('bK').onclick=closeM}
+
 /* ================= word at the bait shop =================
    Daily tips (2026-12-16, Devin's idea): a fish, a spot, a time of day and a bait. Nothing here is written by hand. Each tip is worked
    out from the same numbers that decide the bites (what lives there, the time of day, what likes the bait), so it's always true, and a
@@ -577,7 +635,7 @@ let mode='title',T=0,lastJig=-9,taps=[],jigOff=0,lift=0,bend=0,lureD=LB,rodTrem=
 // Bait control (2026-12-14, from the bite lab): hold to lift, let go and it stays put, tap to jig in place.
 // liftD and hop are fractions of the depth, like lureD. lastMove = last jig or lift (what draws fish in).
 let liftD=0,hop=0,pressT=-1,lifting=false,dropping=false,liftFrom=0,stillT=0,lastMove=-9,BUBS=[];
-const resetBait=()=>{liftD=0;hop=0;pressT=-1;lifting=false;dropping=false;jigOff=0;
+const resetBait=(noJunk)=>{liftD=0;hop=0;pressT=-1;lifting=false;dropping=false;jigOff=0;junkIn=0;if(!deep()&&!noJunk)junkCheck();
  if(deep()){liftD=LB-3*FT;dropping=true} // deep water: the bait starts up top and has to fall. Tap to stop it on the way.
  lureD=LB-liftD};
 /* What you SEE of the bait, the line and a hooked fish (2026-12-15). Looks only: the game logic never reads any of this.
@@ -749,7 +807,7 @@ function update(dt){
   if(pressT>=0&&!lifting&&T-pressT>=.18&&!biter){lifting=true;liftFrom=liftD;dropping=false}
   const liftMax=Math.max(0,LB-2*FT);
   if(lifting){liftD=Math.min(liftMax,liftD+2.6*FT*dt*(deep()?1.5:1));lastMove=T}
-  if(dropping){liftD-=6*FT*dt;if(deep())lastMove=T;if(liftD<=0){liftD=0;dropping=false}} // a bait falling past fish in deep water gets noticed
+  if(dropping){liftD-=6*FT*dt;if(deep())lastMove=T;if(liftD<=0){liftD=0;dropping=false;junkCheck()}} // a bait falling past fish in deep water gets noticed
   hop*=Math.exp(-dt*6);if(hop<.0005)hop=0;
   lureD=LB-liftD-hop;
   if(!lifting&&!dropping&&pressT<0&&hop<.2*FT)stillT+=dt;else stillT=0;
@@ -757,6 +815,7 @@ function update(dt){
   // a roaming school of perch sometimes cruises across open flats
   if(sp.school&&fish.length<2&&Math.random()<dt*.006){const side=Math.random()<.5?-1:1;for(let i=0;i<4;i++){const f={sp:SPI.perch,w:rnd(.25,.9),x:side*(1.2+i*.07),d:rnd(.78,.94),vx:-side*.11,state:'roam',t:0,ph:rnd(0,6),face:-side,dur:0};fish.push(f)}}
   quietT+=dt;if(quietT>80&&!biter)slowNudge();
+  if(junkIn>0&&!biter&&!lifting&&liftD<=.5*FT){junkIn-=dt;if(junkIn<=0)startJunk()} // it bites once the bait is resting on the bottom
   if(biter){biteT-=dt;
    // the up-biter swims up with the bait: it rises on its own and the line goes slack
    if(biteStage==='slack'&&biter.t<.6)liftD=Math.min(liftMax,liftD+1.3*FT*dt);
@@ -817,7 +876,7 @@ function update(dt){
 }
 
 /* ================= fight: tension + hole finale ================= */
-function fight(dt){const Fi=F,pw=Fi.pw;
+function fight(dt){const Fi=F,pw=Fi.pw;if(Fi.junk){junkFight(dt);return}
  if(Fi.fin){Fi.fx+=Fi.fdir*(3.8+pw*3.2)*(1+.3*Math.sin(T*2.7+Fi.fph))*dt;if(Math.abs(Fi.fx)>1){Fi.fx=Math.sign(Fi.fx);Fi.fdir*=-1}Fi.ten+=(.5-Fi.ten)*dt*3;lureD=.02;Fi.f.d=.02;return}
  if(Fi.bo){Fi.bo-=dt;if(Fi.bo<=0){lost(`Bit off! ${Fi.f.sp.id==='musky'?'Musky':'Pike'} teeth cut right through the line. A steel leader stops that.`);return}}
  Fi.mt-=dt;if(Fi.mt<=0){
@@ -1113,7 +1172,8 @@ function drawFight(){
   const nx=x0+clamp(F.ten,0,1)*w;P(nx-1,y0-2,3,11,F.ten>sn?'#ff5a5f':'#ffcf4a');
   num(g,Math.max(1,Math.round(F.dist*(F.ft||LAKE)*LB)),x0,y0+11,'#a9c4e4');P(x0+9,y0+15,4,1,'#a9c4e4');
   // with no electronics you see it come up out of the dark, mouth on the line, turning as it changes direction
-  if(curView()==='murk'&&F.dist<.35){const s=fishSprite(F.f.sp,Math.min(40,F.f.sp.len),vFace<0),sq=Math.max(.3,Math.abs(vFace)),sw=Math.round(s.width*sq);g.globalAlpha=clamp((.35-F.dist)*3,0,.8);
+  if(F.junk&&F.dist<.35){const s=junkLit(F.junk);g.globalAlpha=clamp((.35-F.dist)*3,0,.9);g.drawImage(s,Math.round(HX-s.width/2),Math.round(dy(vD)-s.height/2+Math.sin(T*2)*.8));g.globalAlpha=1}
+  else if(curView()==='murk'&&F.dist<.35){const s=fishSprite(F.f.sp,Math.min(40,F.f.sp.len),vFace<0),sq=Math.max(.3,Math.abs(vFace)),sw=Math.round(s.width*sq);g.globalAlpha=clamp((.35-F.dist)*3,0,.8);
    g.drawImage(s,Math.round(HX+fishX()-sw/2-vFace*s.width*.42),Math.round(dy(vD)-s.height/2+Math.sin(T*5)*1.2),sw,s.height);g.globalAlpha=1}}
  else{const u=upSprite(F.f.sp,Math.min(44,F.f.sp.len)),fx=HX+F.fx*FIN_PX;
   g.fillStyle='rgba(4,8,18,.45)';g.fillRect(0,WT,W,u.height+20);
@@ -1378,7 +1438,10 @@ function journal(){const r=rank(),n=caughtTotal();
  if(S.lic.muskeg)h+='<h3>Big Muskeg goals</h3>'+GOALS.filter(gl=>gl.lake==='muskeg').map(gRow).join('');
  h+='<h3>Species</h3>'+SP.map(sp=>{const rr=S.log[sp.id];
   return `<div class="it j"><canvas data-sp="${sp.id}" class="${rr?'':'dark'}"></canvas><div><b>${rr?sp.name:'???'}</b><p>${rr?(sp.release?`Released ${rr.n} · Best ${lengthIn(sp,rr.best)} in`:`Caught ${rr.n} · Best ${lengthIn(sp,rr.best)} in, ${fmtW(rr.best)}`):sp.where?`Lives in ${sp.where}`:'Somewhere in Mill Pond'}</p></div></div>`}).join('');
+ const jk=JUNK.filter(j=>S.junk&&S.junk[j.id]);
+ if(jk.length)h+=`<h3>Junk drawer · ${jk.length} of ${JUNK.length}</h3>`+jk.map(j=>`<div class="it j"><canvas data-junk="${j.id}"></canvas><div><b>${esc(j.name)}</b><p>Pulled up ${S.junk[j.id]}${S.junk[j.id]>1?' times':' time'}</p></div></div>`).join('');
  openM('Journal',h);
+ document.querySelectorAll('#mb canvas[data-junk]').forEach(c=>{const s=junkSprite(JUNK.find(j=>j.id===c.dataset.junk));c.width=40;c.height=24;const x=c.getContext('2d');x.imageSmoothingEnabled=false;const z=Math.min(2,Math.floor(36/s.width)||1);x.drawImage(s,(40-s.width*z)/2|0,(24-s.height*z)/2|0,s.width*z,s.height*z)});
  document.querySelectorAll('#mb canvas[data-sp]').forEach(c=>{const sp=SPI[c.dataset.sp],s=fishSprite(sp,36);c.width=40;c.height=24;c.getContext('2d').drawImage(s,2,Math.round((24-s.height)/2))})}
 
 /* dev mode: a sandbox save with unlimited coins and a few powers, for trying things out */
@@ -1389,6 +1452,7 @@ function devPanel(){const d=S.dev,tg=(k,n,desc)=>row(n,desc,`<button data-dev="t
  h+='<h3>Lake</h3><div class="tabs">'+Object.values(LAKES).map(l=>`<button data-dev="lake:${l.id}" aria-pressed="${S.lake===l.id}">${l.name}</button>`).join('')+'</div>';
  h+='<h3>Jump to</h3><div class="tabs">'+[[390,'Dawn'],[720,'Midday'],[960,'Dusk'],[1140,'Night']].map(([m,n])=>`<button data-dev="time:${m}">${n} · ${fmtT(m)}</button>`).join('')+'</div>';
  h+='<h3>Tip-up</h3>'+(S.tu&&S.tu.flag==null?row('Pop the flag now','Trips your tip-up right away.','<button data-dev="flag">Pop it</button>'):S.tu?row('Pop the flag now','The flag is already up.',''):row('Pop the flag now','Set a tip-up on the lake map first.',''));
+ h+='<h3>Junk</h3>'+row('Snag some junk','Close this, and the next thing off the bottom is junk.','<button data-dev="junk">Snag it</button>');
  h+='<h3>Sandbox</h3>'+row('Give me all the gear','Owns every bait, lure, rod, line, shelter, the lantern, the tip-up and live sonar, plus today\'s minnows.','<button data-dev="gear">Do it</button>')
   +row('Start the sandbox over','Wipes the sandbox save only.','<button data-dev="reset">Reset</button>')
   +row('Back to my real game','Leaves dev mode. Tap the title 5 times to come back.','<button data-dev="exit">Leave</button>');
@@ -1397,6 +1461,7 @@ function devAct(a){if(!DEV)return;
  if(a.startsWith('t:')){const k=a.slice(2);S.dev[k]=S.dev[k]?0:1}
  else if(a.startsWith('time:')){S.time=+a.slice(5);if(S.time>=DARK){S.lantern=1;S.lit=S.day}else S.lit=0; /* the night jump comes with a lit lantern */S.cold=0;S.daily={};fish=[];biter=null;biteStage='';lastCk='';toast(`It's ${fmtT(S.time)}`)}
  else if(a.startsWith('lake:')){const id=a.slice(5);if(LAKES[id]&&id!==S.lake){S.lic[id]=1;prevMode='wait';F=null;TU=null;travel(id,true);return}}
+ else if(a==='junk'){closeM();if(mode==='wait'){resetBait(true);junkIn=.6}return}
  else if(a==='flag'){if(S.tu&&S.tu.flag==null){S.tu.calm=0;tuFlag(locInfo(S.tu.x,S.tu.y));save();closeM();return}}
  else if(a==='gear'){S.baits=BAITS.filter(x=>!x.daily).map(x=>x.id);S.lures=LURES.map(x=>x.id);S.rods=RODS.map(x=>x.id);S.lines=LINES.map(x=>x.id);S.shelters=SHELTER.map(x=>x.id);S.tier=2;S.tipup=1;S.leader=1;S.lantern=1;S.minnowDay=S.day;S.suckerDay=S.day;toast('All the gear is yours. Pick it in the shop.')}
  else if(a==='reset'||a==='exit'){try{if(a==='reset')localStorage.removeItem(KEY);else localStorage.removeItem(DEVKEY)}catch(e){}location.reload();return}
