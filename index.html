@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.20-2206">
+<html lang="en" data-version="2026.12.24-2105">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -483,7 +483,8 @@ buildScreens();
 const MAN=["........ww",".......kwwk","......krrrrk",".....krrrrrrk",".....kRrRrRrk",".....kwwwwwwwk",".....khhssssssk",".....khssssesk",".....khsssssssk","......khsssssk",".....kyyyyyyyk","....kcccccccccgg","...kcccccccCcgg","...kccccccCCk","...kcccccccck","...kCcccccccppppk","...kCcccccccppppk","..kooooooooookpk","..kowwwwwwwwok.kpk","..kooooooooook.kpk","..kOoooooooook.kpk","..kOoooooooook.kpk","..kOoooooooook.kbbbk","..kkkkkkkkkkkk.kkkkk"];
 const MP={k:'#1a1420',w:'#f2f2f2',r:'#c8323c',R:'#8e1f2a',s:'#f0b48a',e:'#1a1420',h:'#6b4226',y:'#e8c547',c:'#2f6f9e',C:'#22507a',g:'#2a2a2a',p:'#3b3b4f',o:'#e8732c',O:'#b9521c',b:'#4a3426'};
 const [MANC,mc]=mk(20,24);MAN.forEach((row,y)=>[...row].forEach((ch,x)=>{if(MP[ch]){mc.fillStyle=MP[ch];mc.fillRect(x,y,1,1)}}));
-const MX=64,MY=ICE-24;
+// You sit right beside the hole (2026-12-24, the cutaway shelter): MX moved from 64 to 92, and the rod got shorter to match.
+const MX=92,MY=ICE-24;
 
 /* ================= fish sprites ================= */
 const sprc={};
@@ -1027,8 +1028,10 @@ function drawSky(){const p=phase();g.drawImage(SKY.day,0,0);
 const holeX=()=>F&&F.fin?0:clamp(vX*.14,-4,4);
 function holeLine(){const a=holeX(),b=a*1.3;for(let y=ICE;y<WT;y++)P(Math.round(HX+a+(b-a)*(y-ICE)/(WT-ICE)),y,1,1,'#b9cfe4')}
 function drawRod(){
- const p0x=75,p0y=129,bx=HX,by=97,dirx=bx-p0x,diry=by-p0y,cx=p0x+dirx*.55,cy=p0y+diry*.55;
- const tx=bx-bend*4+rodTrem*.3+vX*.12,ty=by-vTip+bend*21+rodTrem;
+ // A real-length ice rod, held from your seat by the hole, its tip just short of the hole (2026-12-24). The tip still lifts and
+ // bows a good way, though less than on the old long rod, so it stays under the shelter's roof and off the ice.
+ const p0x=MX+11,p0y=129,bx=HX-3,by=115,dirx=bx-p0x,diry=by-p0y,cx=p0x+dirx*.55,cy=p0y+diry*.55;
+ const tx=bx-bend*3+rodTrem*.3+vX*.12,ty=by-vTip*.6+bend*14+rodTrem;
  for(let i=0;i<=100;i++){const t=i/100,u=1-t,x=u*u*p0x+2*u*t*cx+t*t*tx,y=u*u*p0y+2*u*t*cy+t*t*ty;const node=(t*7)%1<.07;
   const rc=S.rod==='cane'?(node?'#8a6424':'#d6ad55'):(t<.25?'#2a2a2a':'#c8323c');P(x,y,1,1,rc);if(t<.45)P(x,y+1,1,1,S.rod==='cane'?'#a07a34':'#7a1a22')}
  if(S.rod!=='cane'){P(p0x+4,p0y-1,3,3,'#9aa3b0');P(p0x+5,p0y,1,1,'#4a5160')}
@@ -1155,17 +1158,43 @@ function drawSonar(){SIB.fill(0);for(let i=0;i<500;i++)SNZ[(Math.random()*SNZ.le
  g.drawImage(SNV,0,WT)}
 // the lantern, with a flickering mantle
 function lantern(c,x,y,f){const r=(X,Y,w,h,col)=>{c.fillStyle=col;c.fillRect(x+X,y+Y,w,h)};r(-1,-12,3,1,'#8a9099');r(-2,-11,1,3,'#8a9099');r(2,-11,1,3,'#8a9099');r(-2,-9,5,1,'#2f6a3a');r(-2,-8,5,5,f>.5?'#fff3c0':'#ffdf8a');r(-1,-7,3,3,'#ffffff');r(-3,-3,7,3,'#2f6a3a');r(-3,-3,7,1,'#4a8a55')}
-const LX=108,LY=ICE;
+const LX=150,LY=ICE; // on the ice past the hole (was 108, which is now your seat)
 // the dark outside the lantern's circle: drawn once, in dithered rings, then laid over the scene after sunset
 const NDARK=(()=>{const [c,x]=mk(W,WT),im=x.createImageData(W,WT),D=im.data;for(let y=0;y<WT;y++)for(let X=0;X<W;X++){const d=Math.hypot(X-LX,(y-(LY-7))*1.15),b=bay(X,y),k=(y*W+X)*4,z=clamp((d-12)/62,0,1),s=Math.floor(z*5+b)/5; // 0 by the lantern, 1 out in the dark
  const sky=y<HZ?.35:1,a=s*.66*sky;if(s<.35&&y>=90){D[k]=255;D[k+1]=180;D[k+2]=80;D[k+3]=(.35-s)*150}else{D[k]=6;D[k+1]=8;D[k+2]=30;D[k+3]=a*255}}x.putImageData(im,0,0);return c})();
+/* The scene above the ice (2026-12-24, Devin picked the "Cutaway" from five mock-ups). The old flip-over stood to your left and
+   the rod ran out through its wall. Now you sit at the hole and the flip-over is drawn like a dollhouse, its front wall cut away,
+   covering you and the hole the way a real one does. While you drill it's folded down in its sled (you drill first, then flip
+   it over), and out at the tip-up it stays back at your hole. The flasher is a round dial in its case, its cord on a float in the
+   hole; the live sonar screen rides on its pole (T-handle on top, sensor under the ice). Looks only: no game numbers changed. */
+const away=()=>!!(TU||(F&&F.hl)),shelterUp=()=>S.shelter==='flip'&&mode!=='drill'&&!away();
+function gRR(x,y,w,h,r,col){for(let j=0;j<h;j++){const ins=j<r?Math.round(r-Math.sqrt(Math.max(0,r*r-(r-j-.5)**2))):0;P(x+ins,y+j,w-2*ins,1,col)}} // a box with a round roof
+function gFlasher(x,y){P(x+2,y-2,6,1,'#4a5160');P(x+2,y-1,1,1,'#4a5160');P(x+7,y-1,1,1,'#4a5160');P(x,y,10,10,'#1a1d24');P(x,y,10,1,'#353b47');P(x,y+9,10,1,'#0d0f14');
+ const cx=x+5,cy=y+5,blip=2.2+Math.sin(T*1.7)*.5;
+ for(let j=-4;j<4;j++)for(let i=-4;i<4;i++){const d=Math.hypot(i+.5,j+.5);if(d>3.9)continue;let a=Math.atan2(i+.5,-(j+.5));if(a<0)a+=Math.PI*2;
+  let col='#07090d';if(d>2.4){col='#151a22';if(a<.5||a>5.9)col='#3ee05a';else if(Math.abs(a-3.6)<.35)col='#ff3b30';else if(Math.abs(a-3.6)<.6)col='#ffb02e';else if(Math.abs(a-blip)<.25)col='#3ee05a'}
+  P(cx+i,cy+j,1,1,col)}}
+function gCord(x0,y0,x1){const n=Math.abs(x1-x0);for(let i=0;i<=n;i++)P(x0+(x1>x0?i:-i),y0+Math.round(i*(ICE-1-y0)/Math.max(1,n)),1,1,'#2a2e36');for(let y=ICE;y<WT-1;y++)P(x1,y,1,1,'#2a2e36');P(x1-1,WT-2,3,2,'#ffb02e')}
+function gScreen(x,y,w,h){P(x,y,w,h,'#14171d');P(x,y,w,1,'#2e3440');P(x+1,y+1,w-2,h-2,'#0b2a8a');
+ for(let i=0;i<w-2;i++){const by=y+h-4+Math.round(Math.sin((x+i)*.6)*.6);P(x+1+i,by,1,1,'#ffd34d');P(x+1+i,by+1,1,1,'#e8502a')}
+ const fx=x+3+Math.round((Math.sin(T*.9)+1)*(w-8)/2);P(fx,y+3,3,1,'#ff9a3a');P(fx+1,y+2,1,1,'#ffd34d')}
+function gPole(x,top){P(x,top,1,WT+3-top,'#9aa3b0');P(x-2,top-1,5,1,'#2a2a2a');P(x-1,WT+2,3,3,'#3a3f4a');P(x+2,WT+3,1,1,'#3a3f4a')}
 function drawGear(){
+ if(S.shelter==='wind'&&!away()){P(70,118,1,22,'#6b4226');P(88,118,1,22,'#6b4226');P(71,119,17,16,'#4a7a5a');P(71,119,17,1,'#6a9a7a');P(71,134,17,1,'#2f5a3e')}
+ if(S.shelter==='flip'&&!away()){
+  if(mode==='drill'){P(78,131,36,3,'#2a4a8a');P(78,131,36,1,'#3a5aa0');P(80,130,30,1,'#7d8696')} // folded down in the sled
+  else{gRR(80,100,78,40,9,'#2a4a8a');gRR(82,102,74,38,8,'#17295c');for(let x=95;x<156;x+=15)P(x,104,1,30,'#13224e');
+   P(84,104,70,1,'#7d8696');P(85,104,1,32,'#7d8696');P(153,104,1,32,'#7d8696'); // the frame
+   P(98,108,14,9,'#0f1c40');P(99,109,12,7,'#9cc0e6');P(99,109,12,1,'#d4e6f6');P(104,109,1,7,'#0f1c40'); // a window in the back wall
+   P(86,126,6,8,'#3a3f4a');P(87,127,4,3,'#ff9a3a');P(88,128,2,1,'#ffe0a0'); // the heater
+   gRR(80,100,78,1,9,'#4a6ab8')}}
  if(lit()&&S.time>=DARK-40)lantern(g,LX,LY,Math.sin(T*9)+Math.sin(T*23)*.5+.6);
- if(S.shelter==='wind'){P(40,118,1,22,'#6b4226');P(58,118,1,22,'#6b4226');P(41,119,17,16,'#4a7a5a');P(41,119,17,1,'#6a9a7a');P(41,134,17,1,'#2f5a3e')}
- if(S.shelter==='flip'){P(48,104,52,36,'#3a3a46');P(50,106,48,32,'#2a4a8a');P(50,106,48,2,'#3a5aa0');P(56,118,10,8,'#ff9a3a')}
- if(S.tier>=1){P(133,130,11,1,'#3a4150');P(133,131,11,8,'#14171d');P(134,132,9,6,'#262b35');P(135,133,7,4,'#0b0d12');P(136,133,2,1,'#3ee05a');P(140,135,2,1,'#ff3b30');P(138,136,1,1,'#ffb02e');P(131,138,2,1,'#111');P(130,139,1,1,'#111')}
- if(S.tier>=2){P(152,108,1,31,'#3a4150');P(149,138,7,1,'#3a4150');P(143,104,18,12,'#14171d');P(144,105,16,10,'#0c2c56');P(147,108,3,1,'#ffae3a');P(153,111,4,1,'#ffae3a');P(144,113,16,1,'#e08a2c');
-  for(let y=117;y<WT+4;y++)P(129-((y-117)/12|0),y,1,1,'#596273')}}
+ // electronics stay back at your hole when you're out at the tip-up, and nothing goes down a hole you haven't finished drilling
+ if(away())return;const dr=mode==='drill';
+ if(S.tier>=1){gFlasher(135,130);if(!dr)gCord(135,135,129)}
+ if(S.tier>=2&&!dr){gPole(128,110);P(129,114,2,1,'#9aa3b0');gScreen(131,107,15,11)}}
+// the sled's front rim, drawn in front of you
+function drawGearFront(){if(S.shelter==='flip'&&!away()){P(78,134,36,6,'#1c1f26');P(78,134,36,1,'#3a3f4a');P(78,139,36,1,'#0d0f14')}}
 function drawFight(){
  const x0=10,w=160,y0=WT+5;
  if(!F.fin){P(x0-1,y0-1,w+2,9,'#cfe0f0');P(x0,y0,w,7,'#0b1426');P(x0,y0,w*.13,7,'#33415c');const sn=snapNow();P(x0+w*.13,y0,w*(sn-.13),7,'#1f5a32');P(x0+w*sn,y0,w*(1-sn),7,'#7a1f24');
@@ -1191,11 +1220,11 @@ function drawTipup(){const u=TU,run=u.ph!=='pause',wv=Math.sin(T*(run?14:4))*(ru
  for(let k=0;k<4;k++){const a=u.spin+k*Math.PI/2;for(let r=1;r<6;r++)P(sx+Math.cos(a)*r,sy+Math.sin(a)*r,1,1,'#8a5a2a')}
  P(sx-1,sy-1,3,3,'#d6ad55');
  for(let y=sy;y<H-8;y++)if(bay(sx+6,y)<.85-(y-sy)/200)P(sx+6+(run?Math.sin(y*.35+T*22)*.7:0),y,1,1,'#cfe0f0')}
-function drawHandline(){const hx=77,hy=129,ex=HX+holeX(),ey=ICE-1,n=ex-hx,sag=F.ten<.2?4:1,shake=F.mode==='warn'&&!F.fin;
+function drawHandline(){const hx=MX+13,hy=129,ex=HX+holeX(),ey=ICE-1,n=ex-hx,sag=F.ten<.2?4:1,shake=F.mode==='warn'&&!F.fin;
  const lc=!F.fin&&F.ten>snapNow()-.04?'#ff5a5f':F.ten<.15?'#8aa0bc':'#dde8f3';
  for(let i=0;i<=n;i++){const t=i/n;P(hx+(ex-hx)*t,hy+(ey-hy)*t+Math.sin(t*Math.PI)*sag+(shake?Math.sin(T*50+t*9):0),1,1,lc)}
  holeLine();
- P(HX-28,ICE-2,15,1,'#8a5a2a');P(HX-22,ICE-4,1,2,'#3a3a46');P(HX-21,ICE-5,4,2,'#ff6a1a'); // the tip-up, laid on the ice
+ P(HX+22,ICE-2,15,1,'#8a5a2a');P(HX+28,ICE-4,1,2,'#3a3a46');P(HX+29,ICE-5,4,2,'#ff6a1a'); // the tip-up, laid on the ice (on your right now that you sit at the hole)
  if(shake&&(T*8|0)%2){P(hx-1,hy-14,3,6,'#ff3b30');P(hx-1,hy-7,3,2,'#ff3b30')}}
 function drawTipIcon(){const tu=S.tu;if(!tu||TU||(F&&F.hl))return;const x=28,y=HZ+10;
  P(x-3,y,7,1,'#6b4226');P(x,y-1,1,1,'#6b4226');
@@ -1203,9 +1232,9 @@ function drawTipIcon(){const tu=S.tu;if(!tu||TU||(F&&F.hl))return;const x=28,y=H
 function draw(){
  drawSky();g.drawImage(FG,0,0);drawHole(mode!=='drill');drawTipIcon();
  const v=curView();if(v==='murk')drawMurk();else if(v==='flasher')drawFlasher();else drawSonar();
- drawGear();g.drawImage(MANC,MX,MY+((mode==='fight'&&(T*6|0)%2)?1:0));
+ drawGear();g.drawImage(MANC,MX,MY+((mode==='fight'&&(T*6|0)%2)?1:0));drawGearFront();
  if(mode==='drill')drawAuger();else if(TU)drawTipup();else if(F&&F.hl)drawHandline();else drawRod();
- for(const s of SNOW)P(s.x,s.y,s.s,s.s,'#ffffff');
+ const roof=shelterUp();for(const s of SNOW)if(!roof||s.x<80||s.x>=158||s.y<100)P(s.x,s.y,s.s,s.s,'#ffffff'); // no snow inside the shelter
  const p=phase(),dark=(clamp(hr()-17,0,1)*.35+p.dusk*.12+p.dawn*.08)*(1-p.night);
  if(dark>0){g.fillStyle=`rgba(20,16,50,${dark})`;g.fillRect(0,0,W,v==='murk'?H:WT)}
  if(p.night>0){g.globalAlpha=p.night;g.drawImage(NDARK,0,0);if(v==='murk'){g.fillStyle='rgba(4,6,24,.45)';g.fillRect(0,WT,W,H-WT)}g.globalAlpha=1;lantern(g,LX,LY,Math.sin(T*9)+Math.sin(T*23)*.5+.6)}
