@@ -89,12 +89,18 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 #mb textarea[hidden]{display:none}
 .tabs button{font-size:.75em;min-height:38px;padding:.2em .6em}
 .tabs button[aria-pressed=true]{background:var(--gold);color:#241700}
-.map{position:relative;margin:.6em 0}
-.map canvas{width:100%;display:block;image-rendering:pixelated}
-.pin{position:absolute;transform:translate(-50%,-100%);font-size:.62em;min-height:30px;min-width:30px;padding:.15em .45em;white-space:nowrap}
+.map{position:relative;margin:.6em 0;overflow:hidden;aspect-ratio:3/2;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.map canvas{width:100%;height:100%;display:block}
+.pin{position:absolute;font-size:.62em;min-height:30px;min-width:30px;padding:.15em .45em;white-space:nowrap}
 .pin.here{background:var(--gold);color:#241700}
 .pin.hot{outline:3px solid var(--gold);z-index:1}
 .pin.hid{background:#ff4fd8;color:#24001c}
+.pin.dot{transform:translate(-50%,-50%);width:28px;height:28px;min-width:28px;min-height:28px;padding:0;font-size:0;background:transparent;box-shadow:none}
+.pin.dot::after{content:'';position:absolute;left:9px;top:9px;width:10px;height:10px;background:#1d3157;box-shadow:0 0 0 2px var(--edge),inset -2px -2px 0 #12203d}
+.pin.dot.hid::after{background:#ff4fd8}
+.pin.dot.hot{outline:none}.pin.dot.hot::after{background:var(--gold)}
+.mapz{position:absolute;right:5px;bottom:5px;display:flex;flex-direction:column;gap:7px;z-index:2}
+.mapz button{min-width:34px;min-height:34px;width:34px;height:34px;padding:0;font-size:1.1em;line-height:1}
 .tips{margin:.6em 0 0}.tips h3{margin:.3em 0 0}
 .tip{display:flex;gap:.6em;align-items:center;padding:.45em 0;border-bottom:2px solid #070b16}
 .tip canvas{flex:none;width:72px;image-rendering:pixelated}
@@ -1514,7 +1520,8 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
  if(t.dataset.tab){shopTab=t.dataset.tab;shopSel=null;shop();return}
  if(t.dataset.sel){shopSel=t.dataset.sel;shop();return}
  if(t.dataset.go){goSpot(t.dataset.go);return}
- if(t.dataset.pin){goSpot(t.dataset.pin);return}
+ if(t.dataset.pin){if(performance.now()-mvDrag>350)goSpot(t.dataset.pin);return}
+ if(t.dataset.mz){const c=$('mapc');if(c)zoomAt(t.dataset.mz==='in'?Math.floor(MV.z+.01)+1:Math.ceil(MV.z-.01)-1,c.clientWidth/2,c.clientHeight/2);return}
  if(t.dataset.wp){wpAct(t.dataset.wp);return}
  if(t.dataset.tu){tuMap(t.dataset.tu);return}
  if(t.dataset.lk){lakeAct(t.dataset.lk);return}
@@ -1537,24 +1544,92 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
 
 /* map */
 let MAPC=null;
-function mapCanvas(){const k=S.lake+(S.gps?':gps':'');if(MAPC&&MAPC.k===k)return MAPC.c;const [c,x]=mk(120,80);const p=(X,Y,col)=>{x.fillStyle=col;x.fillRect(X,Y,1,1)};
- if(S.lake==='pine')paintPine(x,p);else if(S.lake==='muskeg')paintMuskeg(x,p);else paintMill(x,p);if(S.gps)paintContours(x,LK());MAPC={k,c};return c}
-// tiny 3x5 digits for the GPS map's depth labels and waypoint numbers
+// the painted lake map, one pixel per lake cell (120 x 80). The GPS depth lines, pins and markers are drawn over it at screen size by renderMap.
+function mapCanvas(){const k=S.lake;if(MAPC&&MAPC.k===k)return MAPC.c;const [c,x]=mk(120,80);const p=(X,Y,col)=>{x.fillStyle=col;x.fillRect(X,Y,1,1)};
+ if(S.lake==='pine')paintPine(x,p);else if(S.lake==='muskeg')paintMuskeg(x,p);else paintMill(x,p);MAPC={k,c};return c}
+// tiny 3x5 digits for the GPS map's depth labels and waypoint numbers (k = how many screen pixels per digit pixel)
 const DG3={0:'111101101101111',1:'010110010010111',2:'111001111100111',3:'111001111001111',4:'101101111001001',5:'111100111001111',6:'111100111101111',7:'111001001001001',8:'111101111101111',9:'111101111001111'};
-function dig3(x,n,X,Y,col,bg){const s=String(n);if(bg){x.fillStyle=bg;x.fillRect(X-1,Y-1,s.length*4+1,7)}x.fillStyle=col;
- [...s].forEach((ch,i)=>{const m=DG3[ch];for(let k=0;k<15;k++)if(m[k]==='1')x.fillRect(X+i*4+(k%3),Y+((k/3)|0),1,1)})}
-/* The GPS lake map (2026-12-25): a depth line wherever the depth crosses a multiple of the lake's step (cstep), light lines in deep
-   water. Each depth is labelled once: at the point on its own line nearest the landing that doesn't sit on another label or under
-   one of the spot pins (the pins are buttons drawn over the map, about 28 x 9 map pixels above their point). */
-function paintContours(x,lk){const st=lk.cstep||5,L=[],cand={};
- for(let y=0;y<80;y++){L[y]=[];for(let X=0;X<120;X++){const r=lk.info(X,y);L[y][X]=r?Math.floor(r[1]/st):-1}}
- for(let y=0;y<80;y++)for(let X=0;X<120;X++){const v=L[y][X];if(v<0)continue;
-  for(const w of [X<119?L[y][X+1]:-1,y<79?L[y+1][X]:-1]){if(w<0||w===v)continue;const lv=Math.max(v,w);
-   x.fillStyle=lv*st>=50?'#e4eefa':'#4d72a6';x.fillRect(X,y,1,1);(cand[lv]||(cand[lv]=[])).push([X,y,Math.hypot(X-lk.start.x,y-lk.start.y)])}}
- const h=HID[lk.id],boxes=lk.pins.concat(h?[h]:[]).map(p=>[p.x-15,p.y-12,p.x+15,p.y-1]),hit=(a,b,c,d)=>boxes.some(q=>a<q[2]&&c>q[0]&&b<q[3]&&d>q[1]);
- for(const lv of Object.keys(cand).map(Number).sort((a,b)=>a-b)){const s=String(lv*st),w=s.length*4+1;
-  for(const [X0,Y0] of cand[lv].sort((a,b)=>a[2]-b[2])){const X=X0+1,Y=Y0-2;if(X<1||Y<1||X+w>119||Y+6>79||hit(X-1,Y-1,X+w,Y+6))continue;
-   boxes.push([X-2,Y-2,X+w+1,Y+7]);dig3(x,s,X,Y,'#0b1a33','#eef4fbcc');break}}}
+function dig3(x,n,X,Y,col,bg,k=1){const s=String(n);if(bg){x.fillStyle=bg;x.fillRect(X-k,Y-k,(s.length*4+1)*k,7*k)}x.fillStyle=col;
+ [...s].forEach((ch,i)=>{const m=DG3[ch];for(let j=0;j<15;j++)if(m[j]==='1')x.fillRect(X+(i*4+(j%3))*k,Y+((j/3)|0)*k,k,k)})}
+/* The GPS depth lines (redrawn 2026-12-25 for the zoomable map). Smooth lines traced through the depth at each cell's centre
+   (marching squares), one path per depth step (cstep), cached per lake; the shore counts as 0 ft. They're stroked at screen size,
+   so they stay thin when you zoom in. Every fifth segment's midpoint is a place a depth label may go. */
+let CONT=null;
+const MSQ=[[],[[3,2]],[[2,1]],[[3,1]],[[0,1]],null,[[0,2]],[[0,3]],[[0,3]],[[0,2]],null,[[0,1]],[[3,1]],[[2,1]],[[3,2]],[]];
+function contours(lk){if(CONT&&CONT.k===lk.id)return CONT.L;const st=lk.cstep||5,F=[],L=[];let mx=0;
+ for(let y=0;y<80;y++){F[y]=[];for(let X=0;X<120;X++){const r=lk.info(X,y),v=r?r[1]:0;F[y][X]=v;if(v>mx)mx=v}}
+ for(let t=st;t<=mx;t+=st){const path=new Path2D(),cand=[];let n=0;
+  for(let y=0;y<79;y++)for(let X=0;X<119;X++){const a=F[y][X],b=F[y][X+1],c=F[y+1][X+1],d=F[y+1][X];
+   const i=(a>=t?8:0)|(b>=t?4:0)|(c>=t?2:0)|(d>=t?1:0);if(!i||i===15)continue;
+   let sg=MSQ[i];if(!sg){const hi=(a+b+c+d)/4>=t;sg=(i===5)===hi?[[0,3],[2,1]]:[[0,1],[3,2]]}
+   const f=(p,q)=>(t-p)/(q-p),E=e=>e===0?[X+f(a,b),y]:e===1?[X+1,y+f(b,c)]:e===2?[X+f(d,c),y+1]:[X,y+f(a,d)];
+   for(const [e1,e2] of sg){const p=E(e1),q=E(e2);path.moveTo(p[0]+.5,p[1]+.5);path.lineTo(q[0]+.5,q[1]+.5);if(n++%5===0)cand.push([(p[0]+q[0])/2+.5,(p[1]+q[1])/2+.5])}}
+  L.push({ft:t,path,cand,deep:t>=50})}
+ CONT={k:lk.id,L};return L}
+/* The map view (2026-12-25, Devin: the map was too crowded; pinch to zoom in for detail). z runs 1-4; ox, oy is the lake cell at the
+   view's top-left corner. Zoomed out the map is calm: thin, faint depth lines with no numbers, and a spot name that would cover
+   another one shrinks to a small square. Zooming in spreads things out, so the names come back and depth numbers fade in. */
+let MV={z:1,ox:0,oy:0},mvDrag=0;const MZ=4;
+function mvClamp(){MV.z=clamp(MV.z,1,MZ);MV.ox=clamp(MV.ox,0,120-120/MV.z);MV.oy=clamp(MV.oy,0,80-80/MV.z)}
+function zoomAt(z,X,Y){const c=$('mapc');if(!c)return;const bw=c.clientWidth,s=bw/120*MV.z,cx=MV.ox+X/s,cy=MV.oy+Y/s;MV.z=clamp(z,1,MZ);const s2=bw/120*MV.z;MV.ox=cx-X/s2;MV.oy=cy-Y/s2;mvClamp();renderMap()}
+function renderMap(){const c=$('mapc');if(!c)return;const bw=c.clientWidth,bh=c.clientHeight;if(!bw||!bh)return;const dpr=Math.min(3,window.devicePixelRatio||1);
+ const W=Math.round(bw*dpr),H=Math.round(bh*dpr);if(c.width!==W)c.width=W;if(c.height!==H)c.height=H;
+ const x=c.getContext('2d'),z=MV.z,s=bw/120*z,ox=MV.ox,oy=MV.oy,sx=X=>(X+.5-ox)*s,sy=Y=>(Y+.5-oy)*s;
+ x.setTransform(1,0,0,1,0,0);x.imageSmoothingEnabled=false;x.clearRect(0,0,W,H);x.drawImage(mapCanvas(),ox,oy,120/z,80/z,0,0,W,H);
+ const L=S.gps?contours(LK()):[];
+ if(L.length){x.setTransform(s*dpr,0,0,s*dpr,-ox*s*dpr,-oy*s*dpr);x.lineWidth=(z<1.6?1:1.5)/s;x.lineJoin=x.lineCap='round';x.globalAlpha=clamp(.5+(z-1)*.5,.5,1);
+  for(const l of L){x.strokeStyle=l.deep?'#e4eefa':'#3d62a0';x.stroke(l.path)}x.globalAlpha=1}
+ x.setTransform(dpr,0,0,dpr,0,0);
+ const dot=(p,col)=>{const X=Math.round(sx(p.x)),Y=Math.round(sy(p.y));x.fillStyle='#070b16';x.fillRect(X-6,Y-6,12,12);x.fillStyle=col;x.fillRect(X-4,Y-4,8,8)};
+ if(S.tipup&&!S.tu&&!!tuBait()&&prevMode==='wait'){x.strokeStyle='#ff9a5a';x.lineWidth=2;x.setLineDash([4,4]);x.beginPath();x.arc(sx(S.loc.x),sy(S.loc.y),TU_RANGE*s,0,6.2832);x.stroke();x.setLineDash([])}
+ if(S.tu)dot(S.tu,S.tu.flag!=null?'#ff3b30':'#ff6a1a');
+ const taken=[[bw-42,bh-82,bw,bh]],ov=r=>r[0]<2||r[1]<2||r[2]>bw-2||r[3]>bh-2||taken.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);
+ if(S.gps)(S.wps[S.lake]||[]).forEach((w,i)=>{const X=Math.round(sx(w.x)),Y=Math.round(sy(w.y));
+  x.fillStyle='#070b16';x.fillRect(X-5,Y-3,10,6);x.fillRect(X-3,Y-5,6,10);x.fillStyle='#ff4fd8';x.fillRect(X-3,Y-1,6,2);x.fillRect(X-1,Y-3,2,6);
+  dig3(x,i+1,X+7,Y-13,'#ff4fd8','#070b16cc',2);taken.push([X-6,Y-15,X+16,Y+6])});
+ dot(S.loc,'#c8323c');taken.push([sx(S.loc.x)-7,sy(S.loc.y)-7,sx(S.loc.x)+7,sy(S.loc.y)+7]);if(pick)dot(pick,'#ffcf4a');
+ // the spot pins: the bait shop's hot spot first, then the GPS spot, then the rest. Every pin's own point is kept clear first.
+ const ps=mapPins(),els=[...c.parentNode.querySelectorAll('.pin')].map(el=>({el,p:ps.find(q=>q.id===el.dataset.pin)})).filter(o=>o.p);
+ els.forEach(o=>{o.X=sx(o.p.x);o.Y=sy(o.p.y);o.in=o.X>-6&&o.X<bw+6&&o.Y>-6&&o.Y<bh+6;if(o.in)taken.push([o.X-6,o.Y-6,o.X+6,o.Y+6]);
+  if(o.el._w==null){o.el.classList.remove('dot');o.el._w=o.el.offsetWidth;o.el._h=o.el.offsetHeight}});
+ els.sort((a,b)=>(b.el.classList.contains('hot')-a.el.classList.contains('hot'))||((b.p.hid?1:0)-(a.p.hid?1:0)));
+ for(const o of els){const el=o.el;el.hidden=!o.in;if(!o.in)continue;const w=o.el._w,h=o.el._h;
+  // the name goes above its point if there's room, else below, right or left; with no room anywhere it shrinks to a square
+  const r=[[o.X-w/2,o.Y-6-h],[o.X-w/2,o.Y+8],[o.X+9,o.Y-h/2],[o.X-9-w,o.Y-h/2]].map(([l,t])=>{l=clamp(l,2,bw-w-2);return [l,t,l+w,t+h]}).find(q=>!ov(q));
+  if(r){taken.push(r);el.classList.remove('dot');el.style.left=r[0]+'px';el.style.top=r[1]+'px'}
+  else{el.classList.add('dot');el.style.left=o.X+'px';el.style.top=o.Y+'px'}}
+ // depth numbers fade in as you zoom; each one needs a clear patch, and the same depth repeats only well apart
+ const la=clamp((z-1.4)/.5,0,1);
+ if(L.length&&la>0){x.globalAlpha=la;const vc=[bw/2,bh/2];
+  for(const l of L){const str=String(l.ft),tw=(str.length*4+1)*2,got=[];
+   const cs=l.cand.map(q=>[sx(q[0]-.5),sy(q[1]-.5)]).filter(q=>q[0]>0&&q[0]<bw&&q[1]>0&&q[1]<bh).sort((a,b)=>Math.hypot(a[0]-vc[0],a[1]-vc[1])-Math.hypot(b[0]-vc[0],b[1]-vc[1]));
+   for(const [X0,Y0] of cs){if(got.length>=(z<3?2:3))break;const X=Math.round(X0-tw/2+2),Y=Math.round(Y0-5),r=[X-3,Y-3,X+tw,Y+13];
+    if(ov(r)||got.some(g=>Math.hypot(g[0]-X0,g[1]-Y0)<bw*.45))continue;taken.push(r);got.push([X0,Y0]);dig3(x,str,X,Y,'#0b1a33','#eef4fbdd',2)}}
+  x.globalAlpha=1}
+ const zi=c.parentNode.querySelector('[data-mz="in"]'),zo=c.parentNode.querySelector('[data-mz="out"]');if(zi)zi.disabled=z>=MZ-.01;if(zo)zo.disabled=z<=1.01}
+/* Map gestures: tap picks a spot, double-tap zooms in a step (from all the way in, back out), two fingers pinch and move the map,
+   and one finger drags it once you're zoomed in. Zoomed all the way out, a one-finger drag scrolls the page instead. */
+function mapGest(){const c=$('mapc'),box=c&&c.parentNode;if(!box)return;const sc=box.closest('.box'),P=new Map();let g=null,lastT=0,lastXY=null;
+ const at=e=>{const r=box.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+ box.addEventListener('pointerdown',e=>{if(e.target.closest('.mapz'))return;P.set(e.pointerId,at(e));
+  if(P.size===1)g={x0:P.get(e.pointerId),moved:false,st:sc?sc.scrollTop:0,ox:MV.ox,oy:MV.oy,pin:!!e.target.closest('.pin')};
+  else if(P.size===2){const [a,b]=[...P.values()];g={pinch:1,d0:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z0:MV.z,m0:[(a[0]+b[0])/2,(a[1]+b[1])/2],ox:MV.ox,oy:MV.oy,moved:true}}});
+ box.addEventListener('pointermove',e=>{if(!g||!P.has(e.pointerId))return;P.set(e.pointerId,at(e));const bw=box.clientWidth;
+  if(g.pinch){if(P.size<2)return;const [a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s0=bw/120*g.z0;
+   const cx=g.ox+g.m0[0]/s0,cy=g.oy+g.m0[1]/s0;MV.z=clamp(g.z0*d/g.d0,1,MZ);const s=bw/120*MV.z;MV.ox=cx-m[0]/s;MV.oy=cy-m[1]/s;mvClamp();renderMap();return}
+  const p=P.get(e.pointerId),dx=p[0]-g.x0[0],dy=p[1]-g.x0[1];if(!g.moved&&Math.hypot(dx,dy)>8)g.moved=true;if(!g.moved)return;
+  if(MV.z>1.01){const s=bw/120*MV.z;MV.ox=g.ox-dx/s;MV.oy=g.oy-dy/s;mvClamp();renderMap()}else if(sc)sc.scrollTop=g.st-dy});
+ const end=e=>{if(!P.has(e.pointerId))return;const xy=at(e);P.delete(e.pointerId);if(!g)return;
+  if(g.pinch){if(P.size===1){const p=[...P.values()][0];g={x0:p,moved:true,st:sc?sc.scrollTop:0,ox:MV.ox,oy:MV.oy}}else if(!P.size){mvDrag=performance.now();g=null}return}
+  if(P.size)return;
+  if(g.moved)mvDrag=performance.now();
+  else if(e.type==='pointerup'&&!g.pin){const now=performance.now();
+   if(now-lastT<350&&lastXY&&Math.hypot(xy[0]-lastXY[0],xy[1]-lastXY[1])<30){lastT=0;zoomAt(MV.z>=MZ-.01?1:Math.floor(MV.z+.01)+1,xy[0],xy[1])}
+   else{lastT=now;lastXY=xy;const s=box.clientWidth/120*MV.z;pick={x:clamp(Math.floor(MV.ox+xy[0]/s),0,119),y:clamp(Math.floor(MV.oy+xy[1]/s),0,79)};drawMap()}}
+  g=null};
+ box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);box.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')end(e)});
+ box.addEventListener('wheel',e=>{e.preventDefault();const xy=at(e);zoomAt(MV.z*Math.exp(-e.deltaY*.002),xy[0],xy[1])},{passive:false})}
+addEventListener('resize',()=>{if($('mapc'))renderMap()});
 // the spots the map shows: the named ones, plus the lake's hidden spot once you own the GPS map
 const mapPins=()=>{const h=HID[S.lake];return LK().pins.concat(S.gps&&h?[{id:'hid',name:LK().st[h.type].name,x:h.x,y:h.y,hid:1}]:[])};
 // Pine Narrows map: depth shading (darker = deeper), the reef's rocks, cabbage, the open water where the river comes in,
@@ -1603,13 +1678,8 @@ function wpAct(a){const ws=S.wps[S.lake]||(S.wps[S.lake]=[]),[act,i]=a.split(':'
  else if(act==='del'&&ws[+i])ws.splice(+i,1);
  save();drawMap()}
 let pick=null;
-function drawMap(){const c=$('mapc');if(!c)return;c.width=120;c.height=80;const x=c.getContext('2d');x.drawImage(mapCanvas(),0,0);
- const dot=(p,col,r)=>{x.fillStyle='#070b16';x.fillRect(p.x-r-1,p.y-r-1,r*2+3,r*2+3);x.fillStyle=col;x.fillRect(p.x-r,p.y-r,r*2+1,r*2+1)};
+function drawMap(){if(!$('mapc'))return;renderMap();
  const canTU=S.tipup&&!S.tu&&!!tuBait()&&prevMode==='wait';
- if(canTU)for(let a=0;a<6.28;a+=.13){const X=Math.round(S.loc.x+Math.cos(a)*TU_RANGE),Y=Math.round(S.loc.y+Math.sin(a)*TU_RANGE);if(X>=0&&Y>=0&&X<120&&Y<80){x.fillStyle='#ff9a5a';x.fillRect(X,Y,1,1)}}
- if(S.tu)dot(S.tu,S.tu.flag!=null?'#ff3b30':'#ff6a1a',1);
- if(S.gps)(S.wps[S.lake]||[]).forEach((w,i)=>{x.fillStyle='#070b16';x.fillRect(w.x-2,w.y-1,5,3);x.fillRect(w.x-1,w.y-2,3,5);x.fillStyle='#ff4fd8';x.fillRect(w.x-1,w.y,3,1);x.fillRect(w.x,w.y-1,1,3);dig3(x,i+1,w.x+3,w.y-6,'#ff4fd8','#070b16cc')});
- dot(S.loc,'#c8323c',1);if(pick)dot(pick,'#ffcf4a',1);
  const wr=$('wprow');if(wr){const ws=S.wps[S.lake]||[],okPick=pick&&locInfo(pick.x,pick.y),full=ws.length>=WP_MAX;
   wr.innerHTML=!S.gps?'':'<h3>Waypoints</h3>'+ws.map((w,i)=>{const q=locInfo(w.x,w.y);return row(`${i+1} · ${q?q.name:'Off the ice'}${q?` · ${q.ft} ft`:''}`,`${moveMin(S.loc,w)} min ${canRide()?'ride':'walk'} from your hole`,`<div style="display:flex;gap:6px"><button data-wp="go:${i}">Pick</button><button data-wp="del:${i}" aria-label="Delete waypoint ${i+1}">✕</button></div>`)}).join('')
    +row(ws.length?'Save another':'No waypoints yet',full?`That's all ${WP_MAX}. Delete one to save another.`:'Mark your hole when it\'s hot, or a spot you tapped, and find it again any day.',full?'':`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><button data-wp="here">Mark my hole</button>${okPick?'<button data-wp="add">Mark tapped spot</button>':''}</div>`)}
@@ -1623,15 +1693,14 @@ function drawMap(){const c=$('mapc');if(!c)return;c.width=120;c.height=80;const 
   const pullTU=S.tu&&Math.hypot(S.tu.x-pick.x,S.tu.y-pick.y)>TU_RANGE;
   const btns=(here?'<span class="tag">You\'re here</span>':`<button data-go="pick">${devOn('travel')?'Teleport':`${canRide()?'Ride':'Walk'} · ${mn} min`}</button>`)+(canTU&&inTU?`<button data-tu="set">Set tip-up · ${runMin(S.loc,pick)*2+5} min</button>`:'');
   el.innerHTML=row(`${info.name} · ${info.ft} ft`,`${info.name!==info.kind?info.kind:S.gps&&HID[S.lake]&&info.type===HID[S.lake].type?'Only the GPS map shows it':'Unnamed spot'}${(S.press[info.key]||{s:0}).s>3?' · fished hard today':''}${pullTU&&!here?' · too far from your tip-up, you\'d pull it on the way':''}`,`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${btns}</div>`)}}
-function lakeMap(){pick=null;
+function lakeMap(){pick=null;MV={z:1,ox:0,oy:0};
  const hot=S.tips?tipFor(tipWin()).pin:'';
- let h=`<p class="sm" style="margin:.3em 0 0">${LK().name} · Day ${S.day} · ${fmtT(S.time)} · you're at ${esc(spot().name)}</p><div class="map"><canvas id="mapc"></canvas>${mapPins().map(p=>`<button class="pin${p.id===hot?' hot':''}${p.hid?' hid':''}" data-pin="${p.id}" style="left:${p.x/120*100}%;top:${(p.y-2)/80*100}%">${esc(p.name)}</button>`).join('')}</div>${S.gps?`<p class="sm" style="margin:.3em 0 0">GPS: a depth line every ${LK().cstep} ft. The pink pin is a spot only the GPS shows.</p>`:''}<div id="pickrow"></div>${tipBox()}<div id="turow"></div><div id="wprow"></div>`;
+ let h=`<p class="sm" style="margin:.3em 0 0">${LK().name} · Day ${S.day} · ${fmtT(S.time)} · you're at ${esc(spot().name)}</p><div class="map"><canvas id="mapc"></canvas>${mapPins().map(p=>`<button class="pin${p.id===hot?' hot':''}${p.hid?' hid':''}" data-pin="${p.id}" aria-label="${esc(p.name)}">${esc(p.name)}</button>`).join('')}<div class="mapz"><button data-mz="in" aria-label="Zoom in">+</button><button data-mz="out" aria-label="Zoom out">−</button></div></div><p class="sm" style="margin:.3em 0 0">${S.gps?`GPS: a depth line every ${LK().cstep} ft. The pink pin is a spot only the GPS shows. `:''}Pinch, double-tap or press + to zoom in for names and depths.</p><div id="pickrow"></div>${tipBox()}<div id="turow"></div><div id="wprow"></div>`;
  h+=`<h3>Other lakes</h3>`+Object.values(LAKES).filter(l=>l.id!==S.lake).map(l=>{const own=!l.lic||S.lic[l.id],ok=lakeOK(l),mn=driveMin(l);
   const right=own?(prevMode==='wait'?`<button data-lk="go:${l.id}">${devOn('travel')?'Teleport':`Drive · ${mn} min`}</button>`:'<span class="tag">Licensed</span>')
    :ok?`<button data-lk="buy:${l.id}" ${S.coins<l.lic?'disabled':''}>License · ${price(l.lic)}</button>`:'<span class="tag lk">Locked</span>';
   return row(l.name,l.fish+'.'+(own?'':` Needs Rank ${l.rank}, ${l.keyText} and a ${l.lic}c license.`),right)}).join('');
- openM('Lake map',h);drawMap();tipPaint();
- $('mapc').addEventListener('pointerdown',e=>{const r=e.target.getBoundingClientRect();pick={x:Math.round((e.clientX-r.left)/r.width*120),y:Math.round((e.clientY-r.top)/r.height*80)};drawMap()})}
+ openM('Lake map',h);drawMap();tipPaint();mapGest()}
 // Travel between lakes. Each lake keeps where you were standing and how hard you fished each spot (S.away holds the lakes you're not on).
 const lakeOK=l=>rank()>=(l.rank||1)&&(!l.keys||!!l.keys());
 const driveMin=l=>devOn('travel')?0:Math.max(l.drive||0,LK().drive||0)||45; // the farther lake sets the drive
