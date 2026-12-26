@@ -307,15 +307,15 @@ function muskegInfo(x,y,plain){const e=muskegE(x,y),di=isleD(x,y);if(e>=.95||di<
    and the hidden reef bite slowly but hold the giants (life low, caps and trophy odds high). */
 const ISLAND_ST={
  dock:{name:'Resort docks',sp:{bluegill:34,pumpkin:28,perch:16,crappie:8,largemouth:2},life:1,cap:{bluegill:.8,pumpkin:.7,perch:1,crappie:1.2,largemouth:3}},
- weeds:{name:'Weed bed',sp:{bluegill:26,pumpkin:14,crappie:12,largemouth:12,pike:8,perch:6},life:1,cap:{bluegill:.9,pumpkin:.8,crappie:1.6,largemouth:3.5,pike:8,perch:1},trophy:{bluegill:.03,largemouth:.03}},
+ weeds:{name:'Weed bed',sp:{bluegill:26,pumpkin:14,crappie:12,largemouth:12,pike:8,perch:6},life:1,cap:{bluegill:.9,pumpkin:.8,crappie:1.6,largemouth:3.5,pike:8,perch:1},trophy:{bluegill:.03,pumpkin:.03,largemouth:.03}},
  edge:{name:'Weed edge',sp:{pike:26,perch:16,walleye:6,largemouth:6,crappie:6,musky:1},life:.9,cap:{pike:9,perch:1.2,walleye:6,largemouth:3.5,crappie:1.5,musky:30},trophy:{pike:.02,musky:.03}},
- basin:{name:'Crappie hole',sp:{crappie:34,perch:16,walleye:4,bluegill:4},life:.85,cap:{crappie:1.9,perch:1.2,walleye:6,bluegill:1},trophy:{crappie:.04}},
+ basin:{name:'Crappie hole',sp:{crappie:34,perch:16,walleye:4,bluegill:4},life:.85,cap:{crappie:1.9,perch:1.2,walleye:6,bluegill:.9},trophy:{crappie:.04,perch:.03}},
  drop:{name:'Drop-off',sp:{perch:24,walleye:10,crappie:6,pike:4},life:.6,cap:{perch:1,walleye:5,crappie:1.2,pike:6}},
  river:{name:'River mouth',sp:{walleye:30,perch:12,pike:12,smallmouth:2,musky:.5},life:1,cap:{walleye:5.5,perch:1,pike:8,smallmouth:3,musky:28},trophy:{walleye:.01},current:1},
  neck:{name:'Neckdown',sp:{walleye:22,perch:10,pike:8,smallmouth:4,crappie:4,musky:1.5},life:.9,cap:{walleye:6,perch:1,pike:9,smallmouth:3.5,crappie:1.4,musky:34},trophy:{walleye:.012,musky:.05},current:1},
  rockpt:{name:'Boulder point',sp:{smallmouth:13,walleye:12,perch:14},life:.8,cap:{smallmouth:3.5,walleye:6,perch:1.1},trophy:{smallmouth:.06,walleye:.01}},
  mpoint:{name:'Weedy point',sp:{pike:10,perch:8,walleye:4,musky:2},life:.55,cap:{pike:10,perch:1.1,walleye:6,musky:36},trophy:{musky:.12,pike:.05}},
- treef:{name:'Sunken reef',sp:{walleye:14,smallmouth:4,perch:6},life:.5,cap:{walleye:7.5,smallmouth:4,perch:1.2},trophy:{walleye:.05,smallmouth:.06}},
+ treef:{name:'Sunken reef',sp:{walleye:14,smallmouth:4,perch:6},life:.5,cap:{walleye:7.5,smallmouth:4,perch:1.2},trophy:{walleye:.05,smallmouth:.06,perch:.03}},
  irocks:{name:'Island shore',sp:{perch:20,walleye:8,smallmouth:5,pike:4,bluegill:4},life:.5,cap:{perch:1,walleye:5,smallmouth:3,pike:6,bluegill:.8}},
  shallow:{name:'Shoreline shallows',sp:{bluegill:12,pumpkin:10,perch:6,pike:3},life:.25,cap:{bluegill:.6,pumpkin:.5,perch:.6,pike:4}},
  flat:{name:'Open mud basin',sp:{perch:1},life:.05,cap:{perch:1},school:1},
@@ -443,6 +443,15 @@ const GOALS=[
  {id:'lm1',name:'Your first largemouth bass',xp:150,lake:'island'},
  {id:'sm1',name:'Catch and release a smallmouth bass',xp:200,lake:'island'},
  {id:'sm20',name:'Release a 20-inch smallmouth',xp:400,c:200,lake:'island'},
+ // trophy chase (2026-12-26): a giant for every fish on the lake, in inches the way anglers say it. Counted on Island Reach only
+ // (an 11-inch bluegill is easy on Mill Pond). Walleye, pike and musky already have theirs: w30, pk40 and mu50 count here too.
+ {id:'bg11',name:'An 11-inch bluegill',xp:250,c:100,lake:'island'},
+ {id:'pu10',name:'A 10-inch pumpkinseed',xp:200,c:75,lake:'island'},
+ {id:'pc14',name:'A 14-inch jumbo perch',xp:250,c:100,lake:'island'},
+ {id:'cr16',name:'A 16-inch crappie',xp:350,c:150,lake:'island'},
+ {id:'lm20',name:'A 20-inch largemouth',xp:300,c:150,lake:'island'},
+ {id:'sm22',name:'Release a 22-inch smallmouth',xp:600,c:300,lake:'island'},
+ {id:'islam',name:'Island Reach slam: walleye, pike, both basses, crappie, perch and bluegill in one day',xp:500,c:250,lake:'island'},
  // Big Muskeg Lake
  {id:'musk',name:'Catch a fish at Big Muskeg',xp:150,lake:'muskeg'},
  {id:'cismid',name:'A cisco 20 feet or more off the bottom',xp:200,lake:'muskeg'},
@@ -1032,7 +1041,13 @@ function toast(t,gold,ms){toastQ.push([t,gold,ms]);if(!toastOn)nextToast()}
 function nextToast(){const n=toastQ.shift();const e=$('toast');if(!n){toastOn=false;e.classList.remove('on');return}toastOn=true;e.textContent=n[0];e.className='on'+(n[1]?' gold':'');setTimeout(()=>{e.classList.remove('on');setTimeout(nextToast,220)},n[2]||(n[1]?2200:1500))}
 function gainXP(x){const r0=rank();S.xp+=Math.round(x);const r1=rank();if(r1>r0){sfx.rank();toast(`Rank up! Rank ${r1}${RANK_UNLOCK[r1]?': '+RANK_UNLOCK[r1]:''}`,1)}return Math.round(x)}
 function goal(id){if(S.goals[id])return 0;const gl=GOALS.find(x=>x.id===id);S.goals[id]=1;if(gl.c)S.coins+=gl.c;toast(`Goal: ${gl.name} +${gl.xp} XP${gl.c?` +${gl.c} coins`:''}`,1);return gl.xp}
-function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100)/100,full=!!sp.limit&&(S.daily[sp.id]||0)>=sp.limit,rel=!!sp.release||full,val=rel?0:Math.round(sp.base+sp.per*w);
+/* Island Reach's protected slot (2026-12-26), copied from Lake of the Woods: walleye from 19.5 to 28 inches go back, and you can keep one over
+   28 a day. In whole inches as the card shows them: 20 through 28 go back, 29 and up is the one you keep. Slot fish still count for XP,
+   the journal and goals; they just pay no coins. S.daily._wo = the big one you kept today. */
+const SLOT={lake:'island',sp:'walleye',lo:20,hi:28};
+const slotFish=(sp,L)=>S.lake===SLOT.lake&&sp.id===SLOT.sp&&L>=SLOT.lo&&(L<=SLOT.hi||!!S.daily._wo);
+function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100)/100,full=!!sp.limit&&(S.daily[sp.id]||0)>=sp.limit,L0=lengthIn(sp,w),slot=slotFish(sp,L0),rel=!!sp.release||full||slot,val=rel?0:Math.round(sp.base+sp.per*w);
+ if(!rel&&S.lake===SLOT.lake&&sp.id===SLOT.sp&&L0>SLOT.hi)S.daily._wo=1;
  const r=S.log[sp.id],first=!r,best=first||w>r.best,bonus=best&&!rel?val:0;
  S.log[sp.id]={n:(r?r.n:0)+1,best:best?w:r.best};S.coins+=val+bonus;
  const dn=S.daily[sp.id]||0;S.daily[sp.id]=dn+1;S.daily._n=(S.daily._n||0)+1;S.daily._c=(S.daily._c||0)+val+bonus;
@@ -1058,7 +1073,10 @@ function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100
   if(sp.id==='walleye'&&(ty==='river'||ty==='narrows'))gx+=goal('curr')}
  if(sp.id==='pike'&&w>=10)gx+=goal('pk10lb');
  if(sp.id==='musky'){gx+=goal('mu1');if(hl)gx+=goal('tipmu');if(lengthIn(sp,w)>=40)gx+=goal('mu40');if(lengthIn(sp,w)>=50)gx+=goal('mu50')}
- if(S.lake==='island')gx+=goal('isl');
+ if(S.lake==='island'){gx+=goal('isl');const L=L0;
+  if(sp.id==='bluegill'&&L>=11)gx+=goal('bg11');if(sp.id==='pumpkin'&&L>=10)gx+=goal('pu10');if(sp.id==='perch'&&L>=14)gx+=goal('pc14');
+  if(sp.id==='crappie'&&L>=16)gx+=goal('cr16');if(sp.id==='largemouth'&&L>=20)gx+=goal('lm20');if(sp.id==='smallmouth'&&L>=22)gx+=goal('sm22');
+  if(['walleye','pike','smallmouth','largemouth','crappie','perch','bluegill'].every(k=>S.daily[k]))gx+=goal('islam')}
  if(sp.id==='largemouth')gx+=goal('lm1');
  if(sp.id==='smallmouth'){gx+=goal('sm1');if(lengthIn(sp,w)>=20)gx+=goal('sm20')}
  if(S.lake==='muskeg'){gx+=goal('musk');
@@ -1078,8 +1096,9 @@ function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100
  const xg=gainXP(xp+gx);
  fish=fish.filter(x=>x!==f);F=null;mode='pause';holding=false;resetBait();if(hl)tuWalkBack();sfx.catch();save();hud();
  const badge=first?'<span class="badge">New species!</span>':best?'<span class="badge">New personal best!</span>':'';
- const paid=full&&!sp.release?`<p>Released! You already have your limit of ${sp.limit} for today, so this one goes back down.</p>`:rel?`<p>Released! ${sp.relWhy||'Its season is closed in winter'}, so it's a quick photo and back down the hole.</p>`:`<p>+${val}<i class="cn"></i>${bonus?` and +${bonus} best bonus`:''}</p>`;
- openM('',`<div class="card">${badge}<canvas id="cc"></canvas><h2>${sp.name}</h2><p class="wt">${lengthIn(sp,w)} inches · ${sp.release?'about ':''}${fmtW(w)}</p>${paid}<p class="sm">+${xg} XP${dn>2?' · less XP for repeat catches today':''}</p>${hl?'<p class="sm">Caught on the tip-up. You re-bait it and walk back to your hole.</p>':''}<button id="bK">Keep fishing</button></div>`,true);
+ const paid=slot?(L0>SLOT.hi?'<p>Released! You already kept your one walleye over 28 inches today, so this one goes back down.</p>':`<p>Released! Island Reach has a protected slot: walleye from ${SLOT.lo-.5} to ${SLOT.hi} inches go back. One over ${SLOT.hi} a day is yours to keep.</p>`)
+  :full&&!sp.release?`<p>Released! You already have your limit of ${sp.limit} for today, so this one goes back down.</p>`:rel?`<p>Released! ${sp.relWhy||'Its season is closed in winter'}, so it's a quick photo and back down the hole.</p>`:`<p>+${val}<i class="cn"></i>${bonus?` and +${bonus} best bonus`:''}</p>`;
+ openM('',`<div class="card">${badge}<canvas id="cc"></canvas><h2>${sp.name}</h2><p class="wt">${lengthIn(sp,w)} inches · ${sp.release||slot?'about ':''}${fmtW(w)}</p>${paid}<p class="sm">+${xg} XP${dn>2?' · less XP for repeat catches today':''}</p>${hl?'<p class="sm">Caught on the tip-up. You re-bait it and walk back to your hole.</p>':''}<button id="bK">Keep fishing</button></div>`,true);
  const spr=fishSprite(sp,sp.len),c=$('cc');c.width=sp.len+12;c.height=Math.max(spr.height+8,Math.round((sp.len+12)*.42));c.getContext('2d').drawImage(spr,6,Math.round((c.height-spr.height)/2));
  $('bK').onclick=closeM}
 function lost(t){const hl=F.hl;fish=fish.filter(x=>x!==F.f);F=null;mode='wait';holding=false;resetBait();sfx.lost();toast(t);
@@ -1857,9 +1876,10 @@ const RULES=[
  ['Winter bass are slow','Under the ice, smallmouth bunch up on deep rock and largemouth sit in the last green weeds. Both barely move. Small bait, kept still, and wait for a light tap.'],
  ['Smallmouth go back','Minnesota smallmouth are catch and release from September through February. Largemouth can be kept through the ice, 6 bass a day.'],
  ['Small fish in numbers, big fish alone','On a big lake the busy spots give you lots of eaters. The giants sit on a few lonely reefs and points that bite slowly. Pick which you want today.'],
+ ['The walleye slot','On Island Reach, walleye from 19.5 to 28 inches are protected and go straight back, so the big spawners stay in the lake. Keep the small eaters, plus one over 28 inches a day.'],
 ];
 const MUSKEG_NOTES=[['Mid-lake hump','Rock hump · 26–60 ft','Lake trout push up onto it at dawn. Whitefish and perch work the top all day.'],['The trench','Deep trench · 60–100 ft','Cisco hang halfway down, and lake trout cruise around them at any depth. Whitefish on the bottom.'],['Pressure ridge','Ridge · 52–72 ft','Where two sheets of ice shove together. Cisco gather under the slabs, and lake trout follow. Drill beside it, never on it.'],['Sand bar','Sand bar · 44–55 ft','Whitefish root along the sand. Keep the bait close to the bottom. The best burbot spot on the lake after dark.'],['Loon Island','Island rocks · 14–35 ft','Perch, walleye and the odd pike, like back home.'],['The open basin','Soft mud · 20–60 ft','Miles of nothing. Keep walking.']];
-const ISLAND_NOTES=[['Resort docks','Dock · 8 ft','Sunfish and perch all day, easy and small. A largemouth now and then.'],['Back bay','Weed bed · 9–16 ft','Bluegill, crappie and the lake\'s best largemouth in the weeds. Pike on the edge.'],['North weed edge','Weed edge · 12–16 ft','Pike patrol it all day. Perch, some walleye, the odd musky.'],['The crappie hole','Deep basin · 32–40 ft','Big crappie suspend over it, best at dusk and after dark.'],['River mouth','River current · 7–16 ft','The most walleye on the lake, mostly eaters. Pike and perch too.'],['The neckdown','Current between islands · 13–20 ft','Walleye, pike and smallmouth ride the current, and musky pass through.'],['Boulder point','Rock point · 20–32 ft','The smallmouth spot: deep rock where they bunch up for winter. Walleye too.'],['Musky point','Deep weeds · 12–16 ft','Slow, but the biggest musky and pike on the lake hunt here.'],['Sunken reef','Rock reef · 12–31 ft','Bites slowly. Big walleye and big smallmouth, best in low light.'],['Island shore','Rocks · 5–24 ft','A few of everything, not much of anything.'],['The open basin','Soft mud · 25–32 ft','Miles of nothing. Ride on through.']];
+const ISLAND_NOTES=[['Resort docks','Dock · 8 ft','Sunfish and perch all day, easy and small. A largemouth now and then.'],['Back bay','Weed bed · 9–16 ft','Bluegill, crappie and the lake\'s best largemouth in the weeds. Pike on the edge.'],['North weed edge','Weed edge · 12–16 ft','Pike patrol it all day. Perch, some walleye, the odd musky.'],['The crappie hole','Deep basin · 32–40 ft','Big crappie suspend over it, best at dusk and after dark.'],['River mouth','River current · 7–16 ft','The most walleye on the lake, mostly eaters under the slot. Pike and perch too.'],['The neckdown','Current between islands · 13–20 ft','Walleye, pike and smallmouth ride the current, and musky pass through.'],['Boulder point','Rock point · 20–32 ft','The smallmouth spot: deep rock where they bunch up for winter. Walleye too.'],['Musky point','Deep weeds · 12–16 ft','Slow, but the biggest musky and pike on the lake hunt here.'],['Sunken reef','Rock reef · 12–31 ft','Bites slowly. Big walleye (most of them in the slot, so they go back) and big smallmouth, best in low light.'],['Island shore','Rocks · 5–24 ft','A few of everything, not much of anything.'],['The open basin','Soft mud · 25–32 ft','Miles of nothing. Ride on through.']];
 const PINE_NOTES=[['The rock reef','Rock reef · 8–18 ft','Walleye and perch. Walleye ride up on top at dawn and dusk.'],['The narrows','Narrows with current · 11–19 ft','Walleye in the current, pike, and musky moving between the basins.'],['River mouth','River current · 6–11 ft','Walleye and pike feed where the river pushes in. The inlet itself stays open water: stay off it.'],['Cabbage bay','Cabbage weeds · 9–12 ft','Perch, crappie and pike in the weeds. Pike and musky hunt the outside edge.'],['Main basin','Deep basin · 25–34 ft','Crappie suspend here at dusk. Perch on the bottom, a few walleye.'],['The sand flat','Sand flat · 6–15 ft','Dead water. A perch school sometimes passes through.']];
 const POND=[['Dock flats','Dock · 8 ft','Sunfish all day, a few perch. Easy fishing for small fish.'],['Weed bay','Weed bed · 10–12 ft','Sunfish and crappie. Pike on the outer edge.'],['The 24 ft hole','Deep basin and drop-off · 13–24 ft','Perch on the bottom, crappie at dusk, walleye on the drop-off at dawn and dusk.'],['The middle of the pond','Mud flat · 8–11 ft','Dead water, except for the odd perch school passing through.']];
 /* Moving a save between copies of the game (the claude.ai test copy, the home-screen app, a new phone).
