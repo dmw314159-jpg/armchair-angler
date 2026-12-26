@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.25-2312">
+<html lang="en" data-version="2026.12.26-0856">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -82,6 +82,9 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 .scene canvas{aspect-ratio:3/2;box-shadow:0 0 0 2px var(--edge)}
 #scLine{min-height:2.6em;color:var(--dim)}
 .card button.wait{opacity:.35}
+.card button.ghost{background:transparent;color:var(--dim);font-weight:400;box-shadow:none}
+.card.bait canvas{width:auto;height:min(48vh,360px);max-width:100%;touch-action:none}
+.card.bait.done canvas{height:min(30vh,240px)}
 .sm{font-size:.78em;color:var(--dim)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:.6em 0 .2em}
 #mb h4{margin:.8em 0 .2em;font-size:.85em;color:var(--dim)}
@@ -493,7 +496,7 @@ const gearRank=x=>S.oldMuskeg&&x.was?x.was:x.rank;
 // Dev mode (5 quick taps on the title) plays a separate sandbox save with unlimited coins, so the real game is never touched.
 const DEVKEY='armchair-angler-devmode';let DEV=false;try{DEV=localStorage.getItem(DEVKEY)==='1'}catch(e){}
 const KEY=DEV?'armchair-angler-dev':'armchair-angler-v1',OLD_KEY='hardwater-v1';
-const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null,hints:'auto',holes:0,tuHooks:0,
+const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null,hints:'auto',holes:0,tuHooks:0,baited:0,
  lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0,tips:1,junk:{},atv:0,gps:0,wps:{},oldMuskeg:0});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||(DEV?null:localStorage.getItem(OLD_KEY)));if(s){
@@ -888,8 +891,9 @@ let HL_REEL=1.3; // how fast you gain line hand over hand (cane pole = 1). Tuned
 const TU_BIAS={bluegill:.2,pumpkin:.2,perch:.5,crappie:.5,walleye:2,pike:3,musky:3,laker:1.2,whitefish:.7,cisco:.1,burbot:3,smallmouth:.5,largemouth:.9}; // a minnow under a flag is big-fish food
 const runMin=(a,b)=>Math.max(1,Math.round(Math.hypot(a.x-b.x,a.y-b.y)*.25));
 const reelNow=()=>F&&F.hl?HL_REEL:rod().reel,snapNow=()=>F&&F.hl?.97:line().snap,winNow=()=>F&&F.hl?1.15:rod().win;
-const tuWeight=(info,id)=>spW(id,info.sp[id])*act(SPI[id])*(find(BAITS,(S.tu&&S.tu.bait)||'minnow').aff[id]||0)*(TU_BIAS[id]||1)*(S.useLeader&&!SPI[id].teeth?.6:1);
-function tuRate(info){let s=0,t=0;for(const id in info.sp){t+=info.sp[id];s+=tuWeight(info,id)}return .03/RARE*info.life*clamp(t?s/t:0,phase().night?.04:.2,1.5)} // flags per game minute
+const tuWeight=(info,id)=>spW(id,info.sp[id])*act(SPI[id])*(find(BAITS,(S.tu&&S.tu.bait)||'minnow').aff[id]||0)*(TU_BIAS[id]||1)*(S.useLeader&&!SPI[id].teeth?.6:1)*btMul(id);
+const TU_PACE=.5; // 2026-12-26: half the flags it used to have, so jigging stays the main way to catch fish (Devin)
+function tuRate(info){let s=0,t=0;for(const id in info.sp){t+=info.sp[id];s+=tuWeight(info,id)}return .03*TU_PACE/RARE*info.life*clamp(t?s/t:0,phase().night?.04:.2,1.5)} // flags per game minute
 function tuTick(min){const tu=S.tu;if(!tu||min<=0)return;
  if(tu.flag!=null){ // flag is up: the fish only holds the minnow so long
   if(!TU&&!(F&&F.hl)&&S.time>tu.flag+tu.hold){tu.flag=null;tu.fish=null;save();if(mode==='wait'||mode==='fight')toast('Your flag went slack. It dropped the minnow.')}return}
@@ -898,13 +902,14 @@ function tuTick(min){const tu=S.tu;if(!tu||min<=0)return;
 function tuFlag(info){let r=Math.random()*Object.keys(info.sp).reduce((a,id)=>a+tuWeight(info,id),0),id;
  for(id in info.sp){r-=tuWeight(info,id);if(r<=0)break}
  const sp=SPI[id],mx=info.cap[id]||sp.max,w=fishW(sp,info,mx,id==='musky'?2.6:1.3,find(BAITS,S.tu.bait||'minnow').big);
- const tu=S.tu;wSeen(sp,info,find(BAITS,tu.bait||'minnow'));tu.flag=S.time;tu.fish={id,w};tu.hold=SPI[id].long?rnd(16,30):id==='walleye'?rnd(9,16):rnd(11,22); // game minutes, i.e. roughly real seconds to notice the flag
+ const tu=S.tu;wSeen(sp,info,find(BAITS,tu.bait||'minnow'));tu.flag=S.time;tu.fish={id,w};if(tu.skin&&Math.random()<.45)tu.fish.stolen=1;tu.hold=SPI[id].long?rnd(16,30):id==='walleye'?rnd(9,16):rnd(11,22); // game minutes, i.e. roughly real seconds to notice the flag
  sfx.flag();toast(`FLAG! Your tip-up on ${theSpot(info)}`,1);save()}
 const theSpot=info=>'the '+info.name.replace(/^the /i,'').toLowerCase();
 function tuGo(){const tu=S.tu;if(!tu||tu.flag==null||mode!=='wait')return;
  if(biter)releaseBiter(true);fish=[];
  const rm=runMin(S.loc,tu),since=S.time-tu.flag;
  if(S.time+rm>tu.flag+tu.hold){tu.flag=null;tu.fish=null;tickTime(rm*2);spawnT=1.5;save();sfx.miss();toast('Too late. It dropped the minnow before you got there.');return}
+ if(tu.fish.stolen){tickTime(rm);sfx.miss();tuDone(`The flag's up, but the hook is bare. It tore the ${tu.bait==='sucker'?'sucker':'minnow'} right off.`);return} // hooked only through the skin
  const info=locInfo(tu.x,tu.y);
  TU={sp:SPI[tu.fish.id],w:tu.fish.w,ph:since+rm>2.5?'pause':'run1',t:rnd(1.5,4),spin:0,cyc:0,info};
  tickTime(rm);mode='tipup';holding=false;biter=null;biteStage='';toast(`Ran ${rm} min to the flag`)}
@@ -924,12 +929,147 @@ function tuHook(){const u=TU;TU=null;S.tuHooks=(S.tuHooks||0)+1;S.tu.flag=null;S
  F={f,pw:diffFor(f),dist:1,ten:.35,stam:1,mode:'steady',mt:1.2,red:0,slack:0,fin:false,fx:-1,fdir:1,warned:false,bo:biteOff(f),hl:1,ft:u.info.ft,info:u.info};
  mode='fight';holding=true;sfx.hook();toast('Fish on! Pull it in hand over hand.')}
 function tuWalkBack(){if(S.tu){S.tu.calm=S.time+8;tickTime(runMin(S.loc,S.tu))}fish=[];spawnT=1.5;lastJig=T-6;resetBait()} // a fresh minnow gets a few quiet minutes
-function tuDone(msg){TU=null;if(S.tu){S.tu.flag=null;S.tu.fish=null}tuWalkBack();mode='wait';save();toast(msg);toast('You re-bait the tip-up and walk back to your hole.')}
+function tuDone(msg){TU=null;if(S.tu){S.tu.flag=null;S.tu.fish=null}save();toast(msg);btRebait()}
+// after every flag you re-bait (the baiting card), then walk back to your hole
+function btRebait(){if(!S.tu){closeM();tuWalkBack();return}baitOpen(S.tu.bait||'minnow','rebait',r=>{Object.assign(S.tu,r,{set:S.time});closeM();tuWalkBack();save();toast('You walk back to your hole.')})}
 function tuMap(a){if(prevMode!=='wait')return;
  if(a==='set'){if(!pick||!S.tipup||S.tu||!tuBait())return;const info=locInfo(pick.x,pick.y);if(!info||Math.hypot(pick.x-S.loc.x,pick.y-S.loc.y)>TU_RANGE)return;
-  tickTime(runMin(S.loc,pick)*2+5);S.tu={x:pick.x,y:pick.y,flag:null,fish:null,hold:0,calm:S.time+4,bait:tuBait()};save();sfx.buy();toast(`Tip-up set on ${theSpot(info)}. Watch for the flag!`)}
+  const at={x:pick.x,y:pick.y},bait=tuBait(); // net and hook the bait first (the baiting card), then it goes down the hole
+  baitOpen(bait,'set',r=>{tickTime(runMin(S.loc,at)*2+5);S.tu={x:at.x,y:at.y,flag:null,fish:null,hold:0,calm:S.time+4,bait,...r,set:S.time};save();closeM();sfx.buy();toast(`Tip-up set on ${theSpot(info)}. Watch for the flag!`)});return}
  if(a==='pull'&&S.tu){tickTime(runMin(S.loc,S.tu)*2);S.tu=null;save();toast('Tip-up pulled.')}
  lakeMap()}
+
+/* ================= baiting the tip-up (2026-12-26) =================
+   Devin picked option 1 of the mock-up canvas "Armchair Angler tip-up baiting mock-ups", with its first netting:
+   net a minnow (or sucker) out of the bucket (the net drags in the water and trails your finger; let go to scoop),
+   then hook it. Tap to pick the spot on its back, then hold to push the hook in and let go before the spine.
+   Under the back fin or through both lips keeps it lively; through the head or the spine kills it; only through the
+   skin and a fish can steal it. Suckers take two hooks, a quick-strike rig. Hooking it mid-flop costs liveliness.
+   It runs in a card with the clock stopped, like the scenes. The result rides on S.tu as {live,dead,skin,set}
+   and scales the flag odds (btMul). Words and green marks are training wheels: HINT_LEARNED.bait. */
+let BG=null;
+const BTW=160,BTH=200,BTR=62,BTC=[80,96];
+let BQ;const bq=(x,y,w,h,c)=>{BQ.fillStyle=c;BQ.fillRect(Math.round(x),Math.round(y),w,h)};
+const BTPAL={minnow:{back:'#56685e',stripe:'#3e4c46',side:'#b9c7cf',belly:'#eef3f6',fin:'#8a9a90'},sucker:{back:'#4a3c24',stripe:'#2e2414',side:'#a8905e',belly:'#e6dcc0',fin:'#7a6440'}};
+const btProf=t=>t<.3?.3+.7*(t/.3):t<.78?1:1-.55*Math.pow((t-.78)/.22,1.5); // body thickness, tail (0) to nose (1)
+function btFish(cx,cy,L,Hh,pal,bend,big){const x0=Math.round(cx-L/2); // side view, head to the right; bend(t) curls it
+ for(let i=0;i<L;i++){const t=i/(L-1),h=Math.max(1,Math.round(Hh*btProf(t))),yc=Math.round(cy+bend(t)),x=x0+i;
+  const top=yc-h,n=2*h+1,b1=Math.round(n*.34),b2=Math.round(n*.44),b3=Math.round(n*.72);
+  bq(x,top,1,b1,pal.back);bq(x,top+b1,1,b2-b1,pal.stripe);bq(x,top+b2,1,b3-b2,pal.side);bq(x,top+b3,1,n-b3,pal.belly);
+  if(t>.48&&t<.62){const f=Math.round(Hh*.45*Math.sin(Math.PI*(t-.48)/.14));if(f>0)bq(x,top-f,1,f,pal.fin)}
+  if(t>.3&&t<.4&&big){const f=Math.round(Hh*.25*Math.sin(Math.PI*(t-.3)/.1));if(f>0)bq(x,top+n,1,f,pal.fin)}}
+ const ty=Math.round(cy+bend(0));for(let k=1;k<=Math.round(Hh*.6);k++){const s=Math.round(k*1.1);bq(x0-k,ty-s,1,2*s+1,pal.fin);bq(x0-k,ty-s+Math.round(s*.6),1,Math.max(1,Math.round(s*.8)),pal.back)}
+ const te=.9,ex=x0+Math.round(te*(L-1)),eh=Math.round(Hh*btProf(te)),ey=Math.round(cy+bend(te)-eh*.3),es=Hh>10?2:1;
+ bq(ex,ey,es,es,'#111');if(es>1)bq(ex,ey,1,1,'#ffffff');bq(x0+L-1,Math.round(cy+bend(1))+1,1,1,pal.stripe)}
+const btBack=(cy,Hh,bend,t)=>cy+bend(t)-Math.max(1,Math.round(Hh*btProf(t)));
+const btX=(cx,L,t)=>Math.round(cx-L/2)+t*(L-1);
+function btTop(x,y,a,len,col){const c=Math.cos(a),s=Math.sin(a);for(let i=0;i<len;i++){const k=i-len/2,w=i>len*.2&&i<len*.9; // a minnow seen from above
+ bq(x+c*k,y+s*k,1,1,i>len*.8?'#1e2622':'#3e4c46');if(w){bq(x+c*k-s,y+s*k+c,1,1,col);bq(x+c*k+s,y+s*k-c,1,1,col)}if(i<2){bq(x+c*k-s*2,y+s*k+c*2,1,1,'#8a9a90');bq(x+c*k+s*2,y+s*k-c*2,1,1,'#8a9a90')}}}
+function btHook(x,y,set){bq(x,y,1,1,'#f4e08a');bq(x-1,y+1,1,1,'#d6ad55');bq(x-2,y+2,2,1,'#d6ad55');bq(x-3,y+1,1,1,'#d6ad55'); // point at (x,y), line up to the top
+ for(let k=0;k<9;k++)bq(x-3,y-k,1,1,'#d6ad55');bq(x-4,y-10,3,2,'#b08a3a');for(let yy=0;yy<y-11;yy++)bq(x-3,yy,1,1,'#cfd8e0');if(set)bq(x,y,1,1,'#c8323c')}
+const btWords=()=>showHint('bait');
+// why: 'set' (a new tip-up) or 'rebait' (after a flag). done(r) gets {live,dead,skin} when the player taps the last button.
+function baitOpen(bait,why,done){const sucker=bait==='sucker';
+ openM('',`<div class="card bait"><h2>${why==='set'?'Bait the tip-up':'Re-bait the tip-up'}</h2><canvas id="btv" width="${BTW}" height="${BTH}" style="touch-action:none"></canvas><p class="sm" id="btMsg"> </p><div id="btRes"></div><button id="btA"> </button>${why==='set'?'<button id="btX" class="ghost">Not now</button>':''}</div>`,true);
+ const g=BG={sucker,why,done,ph:'net',T:0,mins:[],net:null,tries:0,aimT:.05,aimV:1,flopT:0,nextFlop:1.6,d:0,holding:false,hooks:[],nicks:0,res:null,msg:'',caughtAt:0,auto:null,lastA:'',lastM:''};
+ for(let i=0;i<7;i++){const a=rnd(0,6.28),r=rnd(10,45);g.mins.push({x:BTC[0]+Math.cos(a)*r,y:BTC[1]+Math.sin(a)*r,a:rnd(0,6.28),v:16})}
+ g.msg=btWords()?(sucker?'Grab a sucker. Drag the net into one and let go to scoop.':'Drag the net into a minnow and let go to scoop. Corner them on the wall.'):'';
+ const cv=$('btv'),at=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)/r.width*BTW,(e.clientY-r.top)/r.height*BTH]};
+ cv.onpointerdown=e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}const [x,y]=at(e);btDown(x,y)};
+ cv.onpointermove=e=>{if(g.net&&!g.auto){const [x,y]=at(e);g.net.tx=x;g.net.ty=y}};
+ cv.onpointerup=cv.onpointercancel=()=>btUp();
+ const A=$('btA');A.onpointerdown=e=>{e.preventDefault();if(g.ph==='result'){btFinish();return}
+  if(g.ph==='net'&&!g.auto){let b=g.mins[0];for(const m of g.mins)if(Math.hypot(m.x-80,m.y-140)<Math.hypot(b.x-80,b.y-140))b=m;g.net={x:80,y:150};g.auto={m:b,t:0,ok:Math.random()<.6};return}
+  if(g.ph==='aim'||g.ph==='push')btDown(0,0)};
+ A.onpointerup=A.onpointerleave=A.onpointercancel=()=>{if(g.ph==='push')btUp()};
+ if($('btX'))$('btX').onclick=()=>{BG=null;closeM()};
+ btUI()}
+function btDown(x,y){const g=BG;if(!g)return;
+ if(g.ph==='net'&&!g.auto){g.net={x,y};return}
+ if(g.ph==='aim'){if(g.flopT>.08){g.nicks++;sfx.miss();if(btWords()||g.nicks===1)g.msg='It flopped as you went in. Wait for it to settle.';return}
+  g.hookT=g.aimT;g.ph='push';g.d=0;g.holding=false;g.msg=btWords()?'Spot picked. Now press and hold to push the hook in, and let go before it hits the spine.':'';return}
+ if(g.ph==='push')g.holding=true}
+function btUp(){const g=BG;if(!g)return;if(g.ph==='net'&&g.net&&!g.auto)btScoop();else if(g.ph==='push'&&g.holding)btSet()}
+function btScoop(forced){const g=BG,n=g.net;g.net=null;if(!n)return;let hit=null;
+ if(forced!=null)hit=forced?g.mins[0]:null;else for(const m of g.mins)if(Math.hypot(m.x-n.x,m.y-n.y)<10){hit=m;break}
+ g.tries++;if(hit){g.ph='caught';g.caughtAt=g.T;sfx.nib();g.msg=g.tries===1?'Got one on the first scoop!':`Got one after ${g.tries} scoops.`}
+ else{sfx.miss();g.msg=['Missed. They see the net coming.','Missed. Try trapping one against the wall.','Missed. Cold fingers!'][Math.min(2,g.tries-1)]}}
+function btSet(){const g=BG;g.holding=false;g.hooks.push({t:g.hookT,d:g.d});sfx.jig();
+ if(g.sucker&&g.hooks.length===1){g.ph='caught';g.caughtAt=g.T-.5;g.msg=btWords()?'Rear hook in. Now the front one, just behind the head.':'';return}
+ g.res=btJudge(g);g.ph='result';g.msg='';if(g.res.k==='lively')sfx.buy()}
+const btZone=(t,front)=>front?(t>=.78&&t<=.92?'good':t>=.7&&t<.78||t>.92?'ok':'bad'):((t>=.4&&t<=.62)||t>.93?'good':t>=.7&&t<=.93?'bad':'ok');
+function btJudge(g){let live=100,dead=false,skin=false;const why=[];
+ g.hooks.forEach((h,i)=>{const front=g.sucker&&i===1,z=btZone(h.t,front),lips=!front&&h.t>.93;
+  if(z==='bad'){dead=true;why.push(front?'the front hook went through the middle of its back':'through the head and gills')}
+  else if(z==='ok'){live-=28;why.push(h.t<.22?'hooked near the tail':'a little off the back fin')}
+  else why.push(lips?'through both lips':front?'front hook right behind the head':'right under the back fin');
+  if(h.d>=.48){dead=true;why.push('the hook hit the spine')}else if(h.d<.15&&!lips){skin=true;why.push('only through the skin')}});
+ live=clamp(live-g.nicks*15,15,100);const w=why.join(', ').replace(/^./,s=>s.toUpperCase())+'.',bn=g.sucker?'sucker':'minnow';
+ if(dead)return {k:'dead',live:0,dead:1,skin:0,title:'Dead bait',why:w,line:`A dead ${bn} draws fewer flags, though pike and musky still pick one up off the bottom.`};
+ if(skin)return {k:'skin',live,dead:0,skin:1,title:'Hooked by the skin',why:w,line:'It swims great, but a fish that grabs it may tear it right off.'};
+ if(live>=85)return {k:'lively',live,dead:0,skin:0,title:'Lively!',why:w,line:'Kicking hard under the hole. Full odds all day.'};
+ if(live>=50)return {k:'ok',live,dead:0,skin:0,title:'It\u2019ll do',why:w,line:'It swims, but it will slow down after a couple of hours.'};
+ return {k:'weak',live,dead:0,skin:0,title:'Barely kicking',why:w,line:'Too many pokes. It won\u2019t draw many flags.'}}
+function btFinish(){const g=BG;if(!g||!g.res)return;BG=null;S.baited=(S.baited||0)+1;const r=g.res;g.done({live:r.live,dead:r.dead,skin:r.skin})}
+// the simulated player in Tests/tools.js finishes the card with a typical result instead of playing it
+function btAuto(){const g=BG;if(!g)return;const q=Math.random();
+ g.res=q<.55?{k:'lively',live:100,dead:0,skin:0}:q<.8?{k:'ok',live:72,dead:0,skin:0}:q<.88?{k:'skin',live:100,dead:0,skin:1}:q<.92?{k:'weak',live:40,dead:0,skin:0}:{k:'dead',live:0,dead:1,skin:0};btFinish()}
+// how much the bait's state scales a species' flag odds
+const BT_DEAD={pike:.9,musky:.9,burbot:.9,laker:.8,walleye:.5};
+function btMul(id){const tu=S.tu;if(!tu||tu.live==null)return 1;if(tu.dead)return BT_DEAD[id]||.3;
+ if(tu.live>=85)return 1;if(tu.live<50)return .6;const age=S.time-(tu.set||S.time);return age<60?1:clamp(1-(age-60)/120*.45,.55,1)}
+const btState=tu=>!tu||tu.live==null?'minnow out':tu.dead?'dead bait':tu.skin?'hooked by the skin':tu.live>=85?'lively bait':tu.live<50||S.time-(tu.set||S.time)>=120?'tired bait':'bait slowing down';
+function btTick(dt){const g=BG;if(!g)return;if(!$('btv')){BG=null;return}g.T+=dt;
+ if(g.ph==='net'){if(g.net&&g.net.tx!=null&&!g.auto){const dx=g.net.tx-g.net.x,dy=g.net.ty-g.net.y,dd=Math.hypot(dx,dy),mv=Math.min(dd,70*dt);if(dd>0){g.net.x+=dx/dd*mv;g.net.y+=dy/dd*mv}} // the net drags in the water
+  for(const m of g.mins){let tg=m.a,sp=16;
+   if(g.net){const dx=m.x-g.net.x,dy=m.y-g.net.y,dd=Math.hypot(dx,dy);if(dd<32){tg=Math.atan2(dy,dx);sp=88}}
+   const cx=m.x-BTC[0],cy=m.y-BTC[1];if(Math.hypot(cx,cy)>BTR-7)tg=Math.atan2(-cy,-cx)+rnd(-.6,.6);
+   const da=((tg-m.a+Math.PI*3)%(Math.PI*2))-Math.PI;m.a+=clamp(da,-6*dt,6*dt)+rnd(-1.5,1.5)*dt;m.v+=(sp-m.v)*Math.min(1,dt*5);
+   m.x+=Math.cos(m.a)*m.v*dt;m.y+=Math.sin(m.a)*m.v*dt;const nx=m.x-BTC[0],ny=m.y-BTC[1],nd=Math.hypot(nx,ny);if(nd>BTR-5){m.x=BTC[0]+nx/nd*(BTR-5);m.y=BTC[1]+ny/nd*(BTR-5)}}
+  if(g.auto){g.auto.t+=dt;const m=g.auto.m;g.net.x+=(m.x-g.net.x)*Math.min(1,dt*6);g.net.y+=(m.y-g.net.y)*Math.min(1,dt*6);if(g.auto.t>.7){const ok=g.auto.ok;g.auto=null;btScoop(ok)}}}
+ if(g.ph==='caught'&&g.T-g.caughtAt>.9){g.ph='aim';g.aimT=.05;g.nextFlop=rnd(1.4,2.4);g.msg=btWords()?(g.hooks.length?'Now the front hook.':'Tap when the hook is over the spot. Wait out the flops.'):''}
+ if(g.ph==='aim'){g.aimT+=g.aimV*dt/1.5;if(g.aimT>1){g.aimT=1;g.aimV=-1}if(g.aimT<.03){g.aimT=.03;g.aimV=1}
+  if(g.flopT>0)g.flopT-=dt;else{g.nextFlop-=dt;if(g.nextFlop<=0){g.flopT=.45;g.flopDir=Math.random()<.5?-1:1;g.nextFlop=rnd(1.2,2.4)}}}
+ if(g.ph==='push'&&g.holding){g.d+=dt/1.1;if(g.d>=1){g.d=1;btSet()}}
+ btDraw(g);btUI()}
+function btUI(){const g=BG;if(!g)return;
+ const a=g.ph==='result'?(g.why==='set'?'Set the tip-up':'Walk back to your hole'):g.ph==='net'?'Dip the net for me':g.ph==='aim'?'Hook it here':g.ph==='push'?'Hold to push':'\u2026';
+ if(a!==g.lastA){g.lastA=a;$('btA').textContent=a;$('btA').disabled=g.ph==='caught'}
+ if(g.ph==='caught'!==$('btA').disabled)$('btA').disabled=g.ph==='caught';
+ if(g.msg!==g.lastM){g.lastM=g.msg;$('btMsg').textContent=g.msg||'\u00a0'}
+ if(g.res&&!g.resShown){g.resShown=1;const r=g.res,col={lively:'#5ee07a',ok:'#ffcf4a',skin:'#ff9a5a',weak:'#ff9a5a',dead:'#ff7a7a'}[r.k];
+  $('btv').closest('.card').classList.add('done');$('btRes').innerHTML=`<p class="wt" style="color:${col}">${r.title}</p><p class="sm">${r.why}</p><p class="sm">${r.line}</p>`;if($('btX'))$('btX').hidden=true}}
+function btDraw(g){const cv=$('btv');if(!cv)return;BQ=cv.getContext('2d');BQ.setTransform(1,0,0,1,0,0);BQ.clearRect(0,0,BTW,BTH);
+ const guides=btWords(),fishOf=()=>g.sucker?{L:120,Hh:15,pal:BTPAL.sucker,cx:84,cy:112}:{L:104,Hh:11,pal:BTPAL.minnow,cx:84,cy:112};
+ if(g.ph==='net'){ // the bucket from above, on the snow by the hole
+  bq(0,0,BTW,BTH,'#e4edf6');for(let i=0;i<40;i++)bq((i*53)%BTW,(i*29)%BTH,1,1,'#ffffff');
+  for(const [r,col] of [[BTR+6,'#2f4a6a'],[BTR+2,'#d0d8e0']])for(let y=-r;y<=r;y++){const w=Math.round(Math.sqrt(Math.max(0,r*r-y*y)));bq(BTC[0]-w,BTC[1]+y,2*w,1,col)}
+  for(let y=-BTR;y<=BTR;y++){const w=Math.round(Math.sqrt(Math.max(0,BTR*BTR-y*y)));bq(BTC[0]-w,BTC[1]+y,2*w,1,y<-BTR*.6?'#4f8cc0':'#3f7fb8')}
+  for(let i=0;i<30;i++){const a=i*2.4,r=(i*17)%BTR;bq(BTC[0]+Math.cos(a)*r,BTC[1]+Math.sin(a)*r,1,1,'#5a98cc')}
+  for(const m of g.mins)btTop(m.x,m.y,m.a,g.sucker?14:10,g.sucker?'#7a6440':'#9aa8b0');
+  if(g.net){const n=g.net;for(let a=0;a<6.28;a+=.12)bq(n.x+Math.cos(a)*11,n.y+Math.sin(a)*11,1,1,'#2a2a2a');
+   for(let y=-10;y<=10;y+=2)for(let x=-10;x<=10;x+=2)if(x*x+y*y<100)bq(n.x+x,n.y+y,1,1,'#1a2a3a88');
+   const ang=Math.atan2(n.y-190,n.x-150);for(let k=12;k<60;k++)bq(n.x-Math.cos(ang)*k,n.y-Math.sin(ang)*k,2,2,'#7a5a3a')}
+  return}
+ if(g.ph==='result'){const r=g.res,T=g.T,f=fishOf(),L=g.sucker?44:34,Hh=g.sucker?6:4,ax=80,ay=110; // the bait under the hole
+  bq(0,0,BTW,BTH,'#1c3a5c');for(let i=0;i<24;i++)bq((i*41)%BTW,(i*23+T*6)%BTH,1,1,'#2a5482');bq(0,0,BTW,10,'#d8e6f2');bq(74,0,12,10,'#1c3a5c');
+  if(r.k==='dead'){BQ.save();BQ.translate(ax,ay+6+Math.sin(T*1.2)*1.5);BQ.scale(1,-1);BQ.translate(-ax,-ay);btFish(ax,ay,L,Hh,f.pal,t=>0);BQ.restore();for(let y=0;y<ay;y++)bq(80,y,1,1,'#cfd8e0');return}
+  const fast=r.k==='lively'||r.k==='skin',sp=fast?2.6:r.k==='ok'?1.2:.6,rad=fast?22:r.k==='ok'?10:4,ph=T*sp,dir=Math.cos(ph)>=0?1:-1,cx=ax+Math.sin(ph)*rad,cy=ay+Math.sin(ph*2)*3;
+  for(let y=0;y<cy-6;y++)bq(80+(cx-80)*(y/(cy-6)),y,1,1,'#cfd8e0');
+  BQ.save();BQ.translate(cx,cy);BQ.scale(dir,1);BQ.translate(-cx,-cy);btFish(cx,cy,L,Hh,f.pal,t=>(sp>1?2:1)*Math.sin(T*sp*6+t*4)*(1-t));BQ.restore();return}
+ // the bait in your glove over the hole
+ bq(0,0,BTW,BTH,'#20324c');bq(0,150,BTW,50,'#e4edf6');bq(0,150,BTW,1,'#ffffff');bq(50,156,70,12,'#1c3a5c');bq(52,158,66,8,'#2a5482');
+ const f=fishOf(),F_=g.flopT>0?Math.sin((1-g.flopT/.45)*Math.PI)*(g.flopDir||1)*8:0,T=g.T,wig=g.ph==='aim'||g.ph==='push';
+ const bend=t=>F_*Math.pow((t-.5)*2,2)+(wig?.9*Math.sin(T*7+t*4)*(1-t):0),gy=f.cy+f.Hh;
+ bq(f.cx-40,gy-1,44,14,'#a8521e');bq(f.cx-38,gy,40,12,'#c86a2a');bq(f.cx-44,gy+3,8,14,'#a8521e');bq(f.cx-36,gy+12,36,8,'#c86a2a');
+ btFish(f.cx,f.cy,f.L,f.Hh,f.pal,bend,g.sucker);
+ for(let k=0;k<4;k++){const fx=f.cx-34+k*8,t=(fx-(f.cx-f.L/2))/(f.L-1),bot=Math.round(f.cy+bend(t)+f.Hh*btProf(t)),up=Math.round(f.Hh*.75);bq(fx-1,bot-up-1,8,up+3,'#7a3a14');bq(fx,bot-up,6,up+2,'#c86a2a');bq(fx+1,bot-up,4,1,'#e8904a')}
+ for(const h of g.hooks)btHook(btX(f.cx,f.L,h.t),btBack(f.cy,f.Hh,bend,h.t)-2,1);
+ const front=g.sucker&&g.hooks.length===1,lift=t=>t>.48&&t<.62?Math.round(f.Hh*.45):0;
+ if(guides&&(g.ph==='aim'||g.ph==='caught'))for(let i=0;i<f.L;i+=2){const t=i/(f.L-1);if(btZone(t,front)==='good')bq(btX(f.cx,f.L,t),btBack(f.cy,f.Hh,bend,t)-lift(t)-3,2,1,'#5ee07a')}
+ if(g.ph==='aim')btHook(btX(f.cx,f.L,g.aimT),btBack(f.cy,f.Hh,bend,g.aimT)-lift(g.aimT)-5);
+ if(g.ph==='push'){const tp=btBack(f.cy,f.Hh,bend,g.hookT),th=2*Math.max(1,Math.round(f.Hh*btProf(g.hookT)));btHook(btX(f.cx,f.L,g.hookT),Math.round(tp-2+g.d*th),g.d>.05); // the point sinks into the body as you hold
+  if(guides){const mx=148,my=40,mh=80;bq(mx-1,my-1,8,mh+2,'#070b16');bq(mx,my,6,mh,'#33415c');bq(mx,my+mh*.15,6,mh*.33,'#2f7a3e');bq(mx,my+mh*.48,6,mh*.52,'#8a2a2a');bq(mx-3,my+g.d*mh,12,2,'#ffcf4a')}}}
 
 /* ================= update ================= */
 function update(dt){
@@ -1106,15 +1246,15 @@ function land(){const hl=!!F.hl,tuInfo=F.info,f=F.f,sp=f.sp,w=Math.round(f.w*100
  if(sp.id==='pike'&&lengthIn(sp,w)>=40&&(S.lake==='pine'||S.lake==='island'))gx+=goal('pk40');
  S.daily._x=(S.daily._x||0)+xp+gx;
  const xg=gainXP(xp+gx);
- fish=fish.filter(x=>x!==f);F=null;mode='pause';holding=false;resetBait();if(hl)tuWalkBack();sfx.catch();save();hud();
+ fish=fish.filter(x=>x!==f);F=null;mode='pause';holding=false;resetBait();sfx.catch();save();hud(); // a tip-up fish: the card's button re-baits, then you walk back
  const badge=first?'<span class="badge">New species!</span>':best?'<span class="badge">New personal best!</span>':'';
  const paid=slot?(L0>SLOT.hi?'<p>Released! You already kept your one walleye over 28 inches today, so this one goes back down.</p>':`<p>Released! Island Reach has a protected slot: walleye from ${SLOT.lo-.5} to ${SLOT.hi} inches go back. One over ${SLOT.hi} a day is yours to keep.</p>`)
   :full&&!sp.release?`<p>Released! You already have your limit of ${sp.limit} for today, so this one goes back down.</p>`:rel?`<p>Released! ${sp.relWhy||'Its season is closed in winter'}, so it's a quick photo and back down the hole.</p>`:`<p>+${val}<i class="cn"></i>${bonus?` and +${bonus} best bonus`:''}</p>`;
- openM('',`<div class="card">${badge}<canvas id="cc"></canvas><h2>${sp.name}</h2><p class="wt">${lengthIn(sp,w)} inches · ${sp.release||slot?'about ':''}${fmtW(w)}</p>${paid}<p class="sm">+${xg} XP${dn>2?' · less XP for repeat catches today':''}</p>${hl?'<p class="sm">Caught on the tip-up. You re-bait it and walk back to your hole.</p>':''}<button id="bK">Keep fishing</button></div>`,true);
+ openM('',`<div class="card">${badge}<canvas id="cc"></canvas><h2>${sp.name}</h2><p class="wt">${lengthIn(sp,w)} inches · ${sp.release||slot?'about ':''}${fmtW(w)}</p>${paid}<p class="sm">+${xg} XP${dn>2?' · less XP for repeat catches today':''}</p>${hl?'<p class="sm">Caught on the tip-up.</p>':''}<button id="bK">${hl?'Re-bait the tip-up':'Keep fishing'}</button></div>`,true);
  const spr=fishSprite(sp,sp.len),c=$('cc');c.width=sp.len+12;c.height=Math.max(spr.height+8,Math.round((sp.len+12)*.42));c.getContext('2d').drawImage(spr,6,Math.round((c.height-spr.height)/2));
- $('bK').onclick=closeM}
+ $('bK').onclick=hl?btRebait:closeM}
 function lost(t){const hl=F.hl;fish=fish.filter(x=>x!==F.f);F=null;mode='wait';holding=false;resetBait();sfx.lost();toast(t);
- if(hl){tuWalkBack();toast('You re-bait the tip-up and walk back to your hole.')}}
+ if(hl)btRebait()}
 const fmtW=w=>{let lb=Math.floor(w),oz=Math.round((w-lb)*16);if(oz===16){lb++;oz=0}return lb?`${lb} lb ${oz} oz`:`${oz} oz`};
 function warmUp(){mode='pause';const from=S.time;S.cold=0;tickTime(60);save();
  playScene('warm',{title:'Too cold!',from,to:from+60,dur:4.2,btn:'Back to the ice',foot:'A windbreak or shelter keeps you out longer.',
@@ -1479,7 +1619,7 @@ function draw(){
 let lastHint='';
 /* Word hints. Auto (the default) retires each kind once you've done that thing enough to read it from the picture;
    Always shows them all; Off shows none. Set in Journal > Settings. */
-const HINT_LEARNED={drill:()=>(S.holes||0)>=4||caughtTotal()>=8,fight:()=>caughtTotal()>=8,jig:()=>caughtTotal()>=8,tip:()=>(S.tuHooks||0)>=2||(!S.tuHooks&&!!S.goals.tip1),advice:()=>caughtTotal()>=20,flag:()=>!!S.goals.tip1,deep:()=>(S.log.cisco||{n:0}).n>=2};
+const HINT_LEARNED={bait:()=>(S.baited||0)>=3,drill:()=>(S.holes||0)>=4||caughtTotal()>=8,fight:()=>caughtTotal()>=8,jig:()=>caughtTotal()>=8,tip:()=>(S.tuHooks||0)>=2||(!S.tuHooks&&!!S.goals.tip1),advice:()=>caughtTotal()>=20,flag:()=>!!S.goals.tip1,deep:()=>(S.log.cisco||{n:0}).n>=2};
 const showHint=k=>S.hints==='always'||(S.hints!=='off'&&!HINT_LEARNED[k]());
 function hint(){let h='',cls='';const nov=S.hints==='always'||(S.hints!=='off'&&caughtTotal()<4);
  if(mode==='drill'){if(showHint('drill'))h=drill.n?`Keep cranking! ${drill.n}/${drill.need}`:'Tap to drill a hole'}
@@ -1816,7 +1956,7 @@ function drawMap(){if(!$('mapc'))return;renderMap();
   wr.innerHTML=!S.gps?'':'<h3>Waypoints</h3>'+ws.map((w,i)=>{const q=locInfo(w.x,w.y);return row(`${i+1} · ${q?q.name:'Off the ice'}${q?` · ${q.ft} ft`:''}`,`${moveMin(S.loc,w)} min ${canRide()?'ride':'walk'} from your hole`,`<div style="display:flex;gap:6px"><button data-wp="go:${i}">Pick</button><button data-wp="del:${i}" aria-label="Delete waypoint ${i+1}">✕</button></div>`)}).join('')
    +row(ws.length?'Save another':'No waypoints yet',full?`That's all ${WP_MAX}. Delete one to save another.`:'Mark your hole when it\'s hot, or a spot you tapped, and find it again any day.',full?'':`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><button data-wp="here">Mark my hole</button>${okPick?'<button data-wp="add">Mark tapped spot</button>':''}</div>`)}
  const tr=$('turow');if(tr){const ti=S.tu&&locInfo(S.tu.x,S.tu.y);
-  tr.innerHTML=!S.tipup?'':S.tu?row(`Tip-up · ${ti.name} · ${ti.ft} ft`,S.tu.flag!=null?'The flag is UP! Close the map and run to it.':`Flag down, minnow out. ${runMin(S.loc,S.tu)} min run from your hole.`,prevMode==='wait'?'<button data-tu="pull">Pull it</button>':'')
+  tr.innerHTML=!S.tipup?'':S.tu?row(`Tip-up · ${ti.name} · ${ti.ft} ft`,S.tu.flag!=null?'The flag is UP! Close the map and run to it.':`Flag down, ${btState(S.tu)}. ${runMin(S.loc,S.tu)} min run from your hole.`,prevMode==='wait'?'<button data-tu="pull">Pull it</button>':'')
   :!tuBait()?row('Tip-up','Buy today\'s minnows or suckers in the shop to bait it.',''):row('Tip-up',`Tap a spot inside the orange ring, then Set tip-up (baited with ${tuBait()==='sucker'?'a sucker':'a minnow'}). ${S.lake==='muskeg'?'Lake trout cruise the trench and the ridge.':'Pike like the weed edge; walleye ride the drop-off.'}`,'')}
  const info=pick?locInfo(pick.x,pick.y):null,el=$('pickrow');if(!el)return;
  if(!pick)el.innerHTML=row('Tap anywhere on the ice',LK().mapHelp,'');
@@ -1990,6 +2130,7 @@ let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(mode==='wait'||mode==='fight'||mode==='drill'||mode==='tipup')update(dt);else{for(const s of SNOW){s.y+=s.v*dt;if(s.y>ICE){s.y=-2;s.x=rnd(0,W)}}}
  if(SC)sceneTick(dt);
+ if(BG)btTick(dt);
  viewTick(dt);draw();hint();hudTick();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 }
