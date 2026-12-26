@@ -1130,10 +1130,10 @@ function drawMurk(){for(const m of MOTE)P(m.x,m.y,1,1,'#2d5a86');const ly=dy(vD)
 const COVERS={dock:['dock','dock','xmas'],weeds:['cabbage','coontail','cabbage'],edge:['edge','edge','leaners'],drop:['glacial','glacial','bigtree','garden'],crib:['xmas','deadtree','xmas'],rockpile:['glacial','garden','glacial'],offhump:['glacial','glacial','garden'],
  basin:['car','deadtree','garden','timber'],'pine:basin':['wreck','deadtree','timber','car','garden'],shallow:['coontail','garden','stumpfield'],flat:['none','none','none','car'],
  'muskeg:flat':['none','none','none','plane','none','car'],reef:['glacial','garden','glacial','garden'],river:['logjam','deadtree','timber','leaners'],narrows:['pilings','glacial','pilings','bigtree'],
- hump:['glacial','glacial','garden','glacial'],trench:['none','none','glacial'],ridge:['keel'],bar:['wreck','garden','wreck','none'],rocks:['glacial','garden','glacial','bigtree']};
+ hump:['glacial','glacial','garden','glacial'],trench:['none','none','glacial'],ridge:['none'],bar:['wreck','garden','wreck','none'],rocks:['glacial','garden','glacial','bigtree']};
 const COVER_NAME={dock:'dock posts',xmas:'sunk Christmas trees',cabbage:'cabbage weeds',coontail:'coontail',edge:'the weed edge',leaners:'leaning timber',timber:'a stand of drowned timber',
  bigtree:'a big drowned tree',deadtree:'a standing dead tree',logjam:'a log jam',stumpfield:'a stump field',glacial:'glacial boulders',garden:'a rock garden',car:'a sunken car',
- plane:'a sunken floatplane',wreck:'the ribs of an old boat',pilings:'old bridge pilings',keel:'ice pushed down under the ridge',none:''};
+ plane:'a sunken floatplane',wreck:'the ribs of an old boat',pilings:'old bridge pilings',none:''};
 // wide pieces sit left of the hole so they don't run off the right edge
 const COVER_WIDE={garden:1,logjam:1,xmas:1,stumpfield:1,timber:1,leaners:1,wreck:1,pilings:1,plane:1};
 let COV=null;
@@ -1211,8 +1211,6 @@ function cover(){const info=spot(),key=S.lake+info.key+':'+LAKE;if(COV&&COV.key=
  // stubs of an old logging-road bridge across the narrows, with one fallen beam
  if(kind==='pilings'){for(const [dx,h] of [[-28,9],[-19,19],[-10,13],[-1,22],[8,8],[17,15]]){line(dx,0,dx,h,.92,1.6);line(dx-1,h,dx+1,h+1,.8)}
   line(-30,2,14,6,.86,1.6);line(-19,12,-10,7,.72);line(-1,15,8,7,.72)}
- // under a pressure ridge: slabs of ice shoved down into the water, hanging from the top of the screen beside the hole
- if(kind==='keel')for(let i=0;i<9;i++){const x0=SCX+side*(13+i*6)+(R()*3|0),h=Math.round((5+R()*13)*(1-i/14)),w=4+(R()*4|0),sl=R()<.5?-1:1;for(let y=1;y<h;y++)for(let j=0;j<w*(1-y/h*.6);j++)p.push([x0+j+Math.round(y*.25*sl),y,y>h-3||!j?.92:.6])}
  if(kind==='dock')for(let i=0;i<4;i++){const x=X(-18+i*12),yb=sBot(x);for(let y=3;y<yb;y++){p.push([x,y,.85]);p.push([x+1,y,.7])}}
  const tops=[...p.map(q=>q[1]),...st.map(s=>sBot(s.x)-s.h),b-2];
  return COV={key,kind,name:COVER_NAME[kind],cx,top:Math.min(...tops),pts:p,st}}
