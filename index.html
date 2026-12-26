@@ -259,7 +259,7 @@ const isBottom=t=>!!(STRUCT[t]||PINE_ST[t]||MUSKEG_ST[t]||ISLAND_ST[t]);
 const PINS=[{id:'dock',name:'Dock flats',x:24,y:60},{id:'weed',name:'Weed bay',x:94,y:50},{id:'deep',name:'The 24 ft hole',x:64,y:28}];
 const PINE_PINS=[{id:'reef',name:'The rock reef',x:24,y:34},{id:'narrows',name:'The narrows',x:63,y:41},{id:'river',name:'River mouth',x:104,y:30},{id:'cab',name:'Cabbage bay',x:86,y:23}];
 // Hidden spots (2026-12-25): one per lake, left off the plain map's shading; the GPS map marks them. plain skips them (map painting).
-const HID={mill:{x:44,y:38,r:4,type:'crib'},pine:{x:38,y:52,r:4,type:'rockpile'},muskeg:{x:80,y:58,r:5,type:'offhump'},island:{x:52,y:58,r:4,type:'secret'}};
+const HID={mill:{x:44,y:38,r:4,type:'crib'},pine:{x:38,y:52,r:4,type:'rockpile'},muskeg:{x:80,y:58,r:5,type:'offhump'},island:{x:140,y:96,r:4,type:'secret'}};
 const hidD=(l,x,y)=>Math.hypot(x-HID[l].x,(y-HID[l].y)*1.2);
 function millInfo(x,y,plain){const e=((x-60)/54)**2+((y-42)/33)**2;if(e>=.95)return null;
  let ft=3+(1-e)*9;const dh=Math.hypot((x-64)/1.3,y-28),dw=Math.hypot(x-94,y-50),dd=Math.hypot(x-22,y-63);
@@ -321,28 +321,37 @@ const ISLAND_ST={
  flat:{name:'Open mud basin',sp:{perch:1},life:.05,cap:{perch:1},school:1},
  // hidden spot: a rock reef out in the mud between the river and the islands, 16 ft on top. Only the GPS map shows it, and nobody fishes it.
  secret:{name:'Offshore reef',sp:{walleye:12,perch:6,smallmouth:4,musky:1},life:.6,cap:{walleye:7.5,perch:1.2,smallmouth:4,musky:34},trophy:{walleye:.06,smallmouth:.06,musky:.08}}};
-const ISLAND_PINS=[{id:'dock',name:'Resort docks',x:16,y:62},{id:'back',name:'Back bay',x:14,y:20},{id:'edge',name:'North weed edge',x:44,y:15},{id:'crappie',name:'The crappie hole',x:30,y:42},
- {id:'river',name:'River mouth',x:40,y:66},{id:'neck',name:'The neckdown',x:89,y:33},{id:'rock',name:'Boulder point',x:96,y:55},{id:'musky',name:'Musky point',x:82,y:47},{id:'reef',name:'Sunken reef',x:58,y:30}];
+const ISLAND_PINS=[{id:'dock',name:'Resort docks',x:28,y:128},{id:'back',name:'Back bay',x:24,y:32},{id:'edge',name:'North weed edge',x:128,y:31},{id:'crappie',name:'The crappie hole',x:62,y:90},
+ {id:'river',name:'River mouth',x:150,y:138},{id:'neck',name:'The neckdown',x:180,y:62},{id:'rock',name:'Boulder point',x:199,y:110},{id:'musky',name:'Musky point',x:154,y:80},{id:'reef',name:'Sunken reef',x:112,y:66}];
+/* The outline (made 4x bigger on 2026-12-26: Devin wanted a lake you pinch around to explore, oblong with points, the spots spread far apart
+   with plain mud between them). Island Reach's map is 240 x 160 cells; the other lakes are 120 x 80. Spots keep the size they'd have on any
+   lake, so the open mud between them grows. Water is a set of overlapping ovals [x, y, half-length, half-width, turn], with three long points
+   of land cut into it. */
+const ISL_LOBES=[[72,88,50,36,.1],[124,80,36,28,-.2],[186,82,46,50,0],[128,38,54,12,-.12],[26,34,19,14,.3],[30,54,5,17,.12],[28,126,18,13,0],[36,110,12,10,0],
+ [142,134,38,11,.08],[168,124,14,10,0],[212,42,20,9,-.5],[86,52,5.5,10,.25],[150,152,3.2,12,0]];
+const ISL_POINTS=[[154,48,6.5,26,0],[100,114,26,5,-.75],[14,84,14,4,.25]];
 // the islands: [x, y, half-width, half-height]
-const ISLES=[[80,33,7,5],[97,32,6,4.5],[90,17,5,3.5],[104,52,5,4],[84,53,4,3],[70,62,3.5,2.5],[62,21,2.5,2]];
+const ISLES=[[166,62,11,7],[194,62,11,7],[182,36,9,6],[212,108,7,5],[172,104,6,4],[140,116,4,3],[128,52,3,2],[216,78,6,8],[222,48,5,4]];
 const isleN=(x,y)=>Math.min(...ISLES.map(([X,Y,a,b])=>((x-X)/a)**2+((y-Y)/b)**2)); // under 1 is on an island
-// the outline: a big lumpy main lake, the back bay off the northwest, the resort bay in the southwest, the river channel off the south shore
-const islandE=(x,y)=>{const a=Math.atan2((y-40)/37,(x-60)/57);return Math.min(((x-60)/57)**2+((y-40)/37)**2+.06*Math.sin(a*6+2)+.04*Math.sin(a*11),
- ((x-14)/11)**2+((y-20)/10)**2,((x-16)/10)**2+((y-62)/8)**2,y>64&&x>36&&x<44?((x-40)/3.2)**2*.9+.05:9)};
-function islandInfo(x,y,plain){const e=islandE(x,y),n=isleN(x,y);if(e>=.95||n<1)return null;
+const islEll=(x,y,[cx,cy,rx,ry,a])=>{const dx=x-cx,dy=y-cy,c=Math.cos(a),s=Math.sin(a),u=(dx*c+dy*s)/rx,v=(dy*c-dx*s)/ry;return [u*u+v*v,Math.atan2(v,u)]};
+const islPt=(x,y)=>Math.min(...ISL_POINTS.map(q=>islEll(x,y,q)[0])); // under 1 is on a point of land
+const islandE=(x,y)=>{let e=9;ISL_LOBES.forEach((q,i)=>{const [d,t]=islEll(x,y,q);e=Math.min(e,d+(i<12?.05*Math.sin(t*5+i*1.7)+.03*Math.sin(t*9+i):0))});
+ const pn=islPt(x,y);return pn<1?Math.max(e,1.3-pn*.3):e};
+function islandInfo(x,y,plain){if(x<0||y<0||x>=240||y>=160)return null;const e=islandE(x,y),n=isleN(x,y);if(e>=.95||n<1)return null;
  let ft=5+Math.min(1,(1-e)*2.4)*27,type=e>.82?'shallow':e>.65?'drop':'flat';if(type==='shallow')ft=Math.min(ft,7);
+ const pn=islPt(x,y);if(pn<2.2){ft=Math.min(ft,4+(pn-1)*12);type=ft<=7?'shallow':'drop'}
  if(n<2.3){ft=Math.min(ft,5+(n-1)*15);type='irocks'}
- const dd=Math.hypot(x-16,(y-62)*1.2),db=Math.hypot((x-14)/1.1,y-20),dn=Math.hypot((x-44)/2.2,y-8),dc=Math.hypot(x-30,(y-42)*1.2),dr=Math.hypot(x-40,(y-70)*1.2);
+ const dd=Math.hypot(x-28,(y-128)*1.2),db=Math.hypot((x-24)/1.1,y-32),dn=Math.hypot((x-128)/2.6,y-24),dc=Math.hypot(x-62,(y-90)*1.2),dr=Math.hypot(x-150,(y-140)*1.2);
  if(dd<7){ft=8;type='dock'}
- if(db<8){ft=9+db*.4;type='weeds'}else if(db<12){ft=12+(db-8);type='edge'}
+ if(db<9){ft=9+db*.4;type='weeds'}else if(db<13){ft=12+(db-9);type='edge'}
  if(dn<6){ft=8+dn*.5;type='weeds'}else if(dn<10){ft=12+(dn-6);type='edge'}
  if(dc<5){ft=40-dc*1.2;type='basin'}else if(dc<10){ft=34-(dc-5)*.4;type='drop'}
- if(y>66&&Math.abs(x-40)<4){ft=7;type='river'}else if(dr<8){ft=10+dr*.75;type='river'}
- const dsr=Math.hypot(x-58,(y-30)*1.15),dm=Math.hypot(x-82,(y-47)*1.2),dp=Math.hypot(x-96,(y-55)*1.2);
+ if(y>144&&Math.abs(x-150)<4){ft=7;type='river'}else if(dr<9){ft=10+dr*.7;type='river'}
+ const dsr=Math.hypot(x-112,(y-66)*1.15),dm=Math.hypot(x-154,(y-80)*1.2),dp=Math.hypot(x-199,(y-110)*1.2);
  if(dsr<5.5){ft=12+dsr*3.5;type='treef'}
  if(dm<5.5){ft=12+dm*.7;type='mpoint'}
  if(dp<6){ft=20+dp*2;type='rockpt'}
- if(x>86&&x<92&&Math.abs(y-32.5)<5){ft=20-Math.abs(y-32.5)*1.4;type='neck'}
+ if(x>177&&x<183&&Math.abs(y-62)<5){ft=20-Math.abs(y-62)*1.4;type='neck'}
  if(!plain&&type==='flat'){const dz=hidD('island',x,y);if(dz<HID.island.r){type='secret';ft=Math.min(ft,16+dz*3)}}
  return [type,ft]}
 const PANFISH=['bluegill','pumpkin','perch','crappie'];
@@ -351,12 +360,13 @@ const LAKES={
   mapHelp:'Weeds, the drop-off rings and the dock are marked. Read the rule book in your journal to learn where fish hold.'},
  pine:{id:'pine',cstep:5,name:'Pine Narrows',info:pineInfo,st:PINE_ST,pins:PINE_PINS,start:{x:12,y:58},fish:'Walleye, northern pike, perch and crappie, and the odd muskellunge',
   lic:250,rank:5,keys:()=>PANFISH.every(k=>S.log[k]),keyText:'all 4 panfish',drive:45,mapHelp:'The reef, the narrows and the river mouth are marked. Shaded blue is deep water. Read the Pine Narrows notes in your journal.'},
- island:{id:'island',atv:1,cstep:5,name:'Island Reach',info:islandInfo,st:ISLAND_ST,pins:ISLAND_PINS,start:{x:16,y:62},fish:'Every classic fish: sunfish, crappie, perch, pike, walleye, musky, and smallmouth and largemouth bass',
-  lic:500,rank:12,keys:()=>S.goals.w8&&S.goals.mu1,keyText:'a 28-inch walleye, a released musky',drive:60,far:1.8,mapHelp:'A huge lake, so walks are long, and most of the middle is empty mud. Islands fill the east end. Read the Island Reach notes in your journal.'},
+ island:{id:'island',atv:1,cstep:5,W:240,H:160,name:'Island Reach',info:islandInfo,st:ISLAND_ST,pins:ISLAND_PINS,start:{x:28,y:128},fish:'Every classic fish: sunfish, crappie, perch, pike, walleye, musky, and smallmouth and largemouth bass',
+  lic:500,rank:12,keys:()=>S.goals.w8&&S.goals.mu1,keyText:'a 28-inch walleye, a released musky',drive:60,far:1.2,mapHelp:'A huge lake: pinch out to see all of it, and in to read the spots. Walks are long, and most of the water between the spots is empty mud. Islands fill the east end. Read the Island Reach notes in your journal.'},
  // Big Muskeg's gate moved up when Island Reach came in (2026-12-26). Careers that already hold its license keep it.
  muskeg:{id:'muskeg',atv:1,cstep:10,name:'Big Muskeg Lake',info:muskegInfo,st:MUSKEG_ST,pins:MUSKEG_PINS,start:{x:27,y:57},fish:'Lake trout, lake whitefish and cisco in 60 to 100 feet of water, and burbot after dark',
   lic:750,rank:16,keys:()=>S.goals.w30&&S.goals.sm20,keyText:'a 30-inch walleye, a released 20-inch smallmouth',drive:75,far:1.5,mapHelp:'It\'s a big lake, so walks are long. Darker blue is deeper. The trench runs near 100 ft. Read the Big Muskeg notes in your journal.'}};
 const LK=()=>LAKES[S.lake]||LAKES.mill;
+const GW=()=>LK().W||120,GH=()=>LK().H||80; // the lake map grid: 120 x 80 cells, bigger for Island Reach
 function locInfo(x,y){const lk=LK(),r=lk.info(x,y);if(!r)return null;const [type,ft]=r;
  const pin=lk.pins.find(p=>Math.hypot(p.x-x,p.y-y)<5),st=lk.st[type];
  return {...st,type,ft:Math.round(ft),x,y,key:`${x/6|0},${y/6|0}`,name:pin?pin.name:st.name,kind:st.name}}
@@ -493,6 +503,8 @@ try{const s=JSON.parse(localStorage.getItem(KEY)||(DEV?null:localStorage.getItem
   for(const[k,r] of Object.entries(n.log))n.xp+=100+r.n*5;n.goals.first=1;S=n}
  else S=Object.assign(fresh(),s)}}catch(e){}
 if(!LAKES[S.lake])S.lake='mill';
+if(!S.loc||!LK().info(S.loc.x,S.loc.y,1))S.loc={...LK().start}; // a spot that's no longer on the lake (Island Reach was redrawn bigger on 2026-12-26)
+for(const k in S.wps)if(LAKES[k])S.wps[k]=S.wps[k].filter(w=>LAKES[k].info(w.x,w.y,1)); // and waypoints left on land by it
 if(S.lic.muskeg&&!S.lic.island&&!S.goals.isl)S.oldMuskeg=1; // bought Big Muskeg before Island Reach existed
 if(!S.loc||!locInfo(S.loc.x,S.loc.y))S.loc={...LK().start};
 if(DEV)S.dev=Object.assign({nocold:1,travel:1,fast:0},S.dev||{});
@@ -1620,7 +1632,7 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
  if(t.dataset.sel){shopSel=t.dataset.sel;shop();return}
  if(t.dataset.go){goSpot(t.dataset.go);return}
  if(t.dataset.pin){if(performance.now()-mvDrag>350)goSpot(t.dataset.pin);return}
- if(t.dataset.mz){const c=$('mapc');if(c)zoomAt(t.dataset.mz==='in'?Math.floor(MV.z+.01)+1:Math.ceil(MV.z-.01)-1,c.clientWidth/2,c.clientHeight/2);return}
+ if(t.dataset.mz){const c=$('mapc'),st=MZS();if(c)zoomAt(t.dataset.mz==='in'?(Math.floor(MV.z/st+.01)+1)*st:(Math.ceil(MV.z/st-.01)-1)*st,c.clientWidth/2,c.clientHeight/2);return}
  if(t.dataset.wp){wpAct(t.dataset.wp);return}
  if(t.dataset.tu){tuMap(t.dataset.tu);return}
  if(t.dataset.lk){lakeAct(t.dataset.lk);return}
@@ -1644,7 +1656,7 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
 /* map */
 let MAPC=null;
 // the painted lake map, one pixel per lake cell (120 x 80). The GPS depth lines, pins and markers are drawn over it at screen size by renderMap.
-function mapCanvas(){const k=S.lake;if(MAPC&&MAPC.k===k)return MAPC.c;const [c,x]=mk(120,80);const p=(X,Y,col)=>{x.fillStyle=col;x.fillRect(X,Y,1,1)};
+function mapCanvas(){const k=S.lake;if(MAPC&&MAPC.k===k)return MAPC.c;const [c,x]=mk(GW(),GH());const p=(X,Y,col)=>{x.fillStyle=col;x.fillRect(X,Y,1,1)};
  if(S.lake==='pine')paintPine(x,p);else if(S.lake==='muskeg')paintMuskeg(x,p);else if(S.lake==='island')paintIsland(x,p);else paintMill(x,p);MAPC={k,c};return c}
 // tiny 3x5 digits for the GPS map's depth labels and waypoint numbers (k = how many screen pixels per digit pixel)
 const DG3={0:'111101101101111',1:'010110010010111',2:'111001111100111',3:'111001111001111',4:'101101111001001',5:'111100111001111',6:'111100111101111',7:'111001001001001',8:'111101111101111',9:'111101111001111'};
@@ -1656,9 +1668,9 @@ function dig3(x,n,X,Y,col,bg,k=1){const s=String(n);if(bg){x.fillStyle=bg;x.fill
 let CONT=null;
 const MSQ=[[],[[3,2]],[[2,1]],[[3,1]],[[0,1]],null,[[0,2]],[[0,3]],[[0,3]],[[0,2]],null,[[0,1]],[[3,1]],[[2,1]],[[3,2]],[]];
 function contours(lk){if(CONT&&CONT.k===lk.id)return CONT.L;const st=lk.cstep||5,F=[],L=[];let mx=0;
- for(let y=0;y<80;y++){F[y]=[];for(let X=0;X<120;X++){const r=lk.info(X,y),v=r?r[1]:0;F[y][X]=v;if(v>mx)mx=v}}
+ const LWd=lk.W||120,LHt=lk.H||80;for(let y=0;y<LHt;y++){F[y]=[];for(let X=0;X<LWd;X++){const r=lk.info(X,y),v=r?r[1]:0;F[y][X]=v;if(v>mx)mx=v}}
  for(let t=st;t<=mx;t+=st){const path=new Path2D(),cand=[];let n=0;
-  for(let y=0;y<79;y++)for(let X=0;X<119;X++){const a=F[y][X],b=F[y][X+1],c=F[y+1][X+1],d=F[y+1][X];
+  for(let y=0;y<LHt-1;y++)for(let X=0;X<LWd-1;X++){const a=F[y][X],b=F[y][X+1],c=F[y+1][X+1],d=F[y+1][X];
    const i=(a>=t?8:0)|(b>=t?4:0)|(c>=t?2:0)|(d>=t?1:0);if(!i||i===15)continue;
    let sg=MSQ[i];if(!sg){const hi=(a+b+c+d)/4>=t;sg=(i===5)===hi?[[0,3],[2,1]]:[[0,1],[3,2]]}
    const f=(p,q)=>(t-p)/(q-p),E=e=>e===0?[X+f(a,b),y]:e===1?[X+1,y+f(b,c)]:e===2?[X+f(d,c),y+1]:[X,y+f(a,d)];
@@ -1668,15 +1680,18 @@ function contours(lk){if(CONT&&CONT.k===lk.id)return CONT.L;const st=lk.cstep||5
 /* The map view (2026-12-25, Devin: the map was too crowded; pinch to zoom in for detail). z runs 1-4; ox, oy is the lake cell at the
    view's top-left corner. Zoomed out the map is calm: thin, faint depth lines with no numbers, and a spot name that would cover
    another one shrinks to a small square. Zooming in spreads things out, so the names come back and depth numbers fade in. */
-let MV={z:1,ox:0,oy:0},mvDrag=0;const MZ=4;
-function mvClamp(){MV.z=clamp(MV.z,1,MZ);MV.ox=clamp(MV.ox,0,120-120/MV.z);MV.oy=clamp(MV.oy,0,80-80/MV.z)}
-function zoomAt(z,X,Y){const c=$('mapc');if(!c)return;const bw=c.clientWidth,s=bw/120*MV.z,cx=MV.ox+X/s,cy=MV.oy+Y/s;MV.z=clamp(z,1,MZ);const s2=bw/120*MV.z;MV.ox=cx-X/s2;MV.oy=cy-Y/s2;mvClamp();renderMap()}
+let MV={z:1,ox:0,oy:0},mvDrag=0;
+// Island Reach (2026-12-26) has a bigger grid than the other lakes; zoom 1 always shows the whole lake, so a bigger lake zooms deeper (MZ) and steps
+// in bigger jumps (MZS). ZE is the zoom as the other lakes would see it (1 = a lake cell the same size on screen as on Mill Pond).
+const MZ_=()=>4*GW()/120,MZS=()=>GW()/120,ZE=()=>MV.z/MZS();
+function mvClamp(){MV.z=clamp(MV.z,1,MZ_());MV.ox=clamp(MV.ox,0,GW()-GW()/MV.z);MV.oy=clamp(MV.oy,0,GH()-GH()/MV.z)}
+function zoomAt(z,X,Y){const c=$('mapc');if(!c)return;const bw=c.clientWidth,s=bw/GW()*MV.z,cx=MV.ox+X/s,cy=MV.oy+Y/s;MV.z=clamp(z,1,MZ_());const s2=bw/GW()*MV.z;MV.ox=cx-X/s2;MV.oy=cy-Y/s2;mvClamp();renderMap()}
 function renderMap(){const c=$('mapc');if(!c)return;const bw=c.clientWidth,bh=c.clientHeight;if(!bw||!bh)return;const dpr=Math.min(3,window.devicePixelRatio||1);
  const W=Math.round(bw*dpr),H=Math.round(bh*dpr);if(c.width!==W)c.width=W;if(c.height!==H)c.height=H;
- const x=c.getContext('2d'),z=MV.z,s=bw/120*z,ox=MV.ox,oy=MV.oy,sx=X=>(X+.5-ox)*s,sy=Y=>(Y+.5-oy)*s;
- x.setTransform(1,0,0,1,0,0);x.imageSmoothingEnabled=false;x.clearRect(0,0,W,H);x.drawImage(mapCanvas(),ox,oy,120/z,80/z,0,0,W,H);
+ const x=c.getContext('2d'),z=MV.z,ze=ZE(),s=bw/GW()*z,ox=MV.ox,oy=MV.oy,sx=X=>(X+.5-ox)*s,sy=Y=>(Y+.5-oy)*s;
+ x.setTransform(1,0,0,1,0,0);x.imageSmoothingEnabled=false;x.clearRect(0,0,W,H);x.drawImage(mapCanvas(),ox,oy,GW()/z,GH()/z,0,0,W,H);
  const L=S.gps?contours(LK()):[];
- if(L.length){x.setTransform(s*dpr,0,0,s*dpr,-ox*s*dpr,-oy*s*dpr);x.lineWidth=(z<1.6?1:1.5)/s;x.lineJoin=x.lineCap='round';x.globalAlpha=clamp(.5+(z-1)*.5,.5,1);
+ if(L.length){x.setTransform(s*dpr,0,0,s*dpr,-ox*s*dpr,-oy*s*dpr);x.lineWidth=(ze<1.6?1:1.5)/s;x.lineJoin=x.lineCap='round';x.globalAlpha=clamp(.5+(ze-1)*.5,.5,1);
   for(const l of L){x.strokeStyle=l.deep?'#e4eefa':'#3d62a0';x.stroke(l.path)}x.globalAlpha=1}
  x.setTransform(dpr,0,0,dpr,0,0);
  const dot=(p,col)=>{const X=Math.round(sx(p.x)),Y=Math.round(sy(p.y));x.fillStyle='#070b16';x.fillRect(X-6,Y-6,12,12);x.fillStyle=col;x.fillRect(X-4,Y-4,8,8)};
@@ -1694,18 +1709,19 @@ function renderMap(){const c=$('mapc');if(!c)return;const bw=c.clientWidth,bh=c.
  els.sort((a,b)=>(b.el.classList.contains('hot')-a.el.classList.contains('hot'))||((b.p.hid?1:0)-(a.p.hid?1:0)));
  for(const o of els){const el=o.el;el.hidden=!o.in;if(!o.in)continue;const w=o.el._w,h=o.el._h;
   // the name goes above its point if there's room, else below, right or left; with no room anywhere it shrinks to a square
-  const r=[[o.X-w/2,o.Y-6-h],[o.X-w/2,o.Y+8],[o.X+9,o.Y-h/2],[o.X-9-w,o.Y-h/2]].map(([l,t])=>{l=clamp(l,2,bw-w-2);return [l,t,l+w,t+h]}).find(q=>!ov(q));
+  // zoomed out past Mill Pond scale (only a bigger lake can), every spot is a square: pinch in to read the names
+  const r=ze<.9?null:[[o.X-w/2,o.Y-6-h],[o.X-w/2,o.Y+8],[o.X+9,o.Y-h/2],[o.X-9-w,o.Y-h/2]].map(([l,t])=>{l=clamp(l,2,bw-w-2);return [l,t,l+w,t+h]}).find(q=>!ov(q));
   if(r){taken.push(r);el.classList.remove('dot');el.style.left=r[0]+'px';el.style.top=r[1]+'px'}
   else{el.classList.add('dot');el.style.left=o.X+'px';el.style.top=o.Y+'px'}}
  // depth numbers fade in as you zoom; each one needs a clear patch, and the same depth repeats only well apart
- const la=clamp((z-1.4)/.5,0,1);
+ const la=clamp((ze-1.4)/.5,0,1);
  if(L.length&&la>0){x.globalAlpha=la;const vc=[bw/2,bh/2];
   for(const l of L){const str=String(l.ft),tw=(str.length*4+1)*2,got=[];
    const cs=l.cand.map(q=>[sx(q[0]-.5),sy(q[1]-.5)]).filter(q=>q[0]>0&&q[0]<bw&&q[1]>0&&q[1]<bh).sort((a,b)=>Math.hypot(a[0]-vc[0],a[1]-vc[1])-Math.hypot(b[0]-vc[0],b[1]-vc[1]));
-   for(const [X0,Y0] of cs){if(got.length>=(z<3?2:3))break;const X=Math.round(X0-tw/2+2),Y=Math.round(Y0-5),r=[X-3,Y-3,X+tw,Y+13];
+   for(const [X0,Y0] of cs){if(got.length>=(ze<3?2:3))break;const X=Math.round(X0-tw/2+2),Y=Math.round(Y0-5),r=[X-3,Y-3,X+tw,Y+13];
     if(ov(r)||got.some(g=>Math.hypot(g[0]-X0,g[1]-Y0)<bw*.45))continue;taken.push(r);got.push([X0,Y0]);dig3(x,str,X,Y,'#0b1a33','#eef4fbdd',2)}}
   x.globalAlpha=1}
- const zi=c.parentNode.querySelector('[data-mz="in"]'),zo=c.parentNode.querySelector('[data-mz="out"]');if(zi)zi.disabled=z>=MZ-.01;if(zo)zo.disabled=z<=1.01}
+ const zi=c.parentNode.querySelector('[data-mz="in"]'),zo=c.parentNode.querySelector('[data-mz="out"]');if(zi)zi.disabled=z>=MZ_()-.01;if(zo)zo.disabled=z<=1.01}
 /* Map gestures: tap picks a spot, double-tap zooms in a step (from all the way in, back out), two fingers pinch and move the map,
    and one finger drags it once you're zoomed in. Zoomed all the way out, a one-finger drag scrolls the page instead. */
 function mapGest(){const c=$('mapc'),box=c&&c.parentNode;if(!box)return;const sc=box.closest('.box'),P=new Map();let g=null,lastT=0,lastXY=null;
@@ -1714,17 +1730,17 @@ function mapGest(){const c=$('mapc'),box=c&&c.parentNode;if(!box)return;const sc
   if(P.size===1)g={x0:P.get(e.pointerId),moved:false,st:sc?sc.scrollTop:0,ox:MV.ox,oy:MV.oy,pin:!!e.target.closest('.pin')};
   else if(P.size===2){const [a,b]=[...P.values()];g={pinch:1,d0:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z0:MV.z,m0:[(a[0]+b[0])/2,(a[1]+b[1])/2],ox:MV.ox,oy:MV.oy,moved:true}}});
  box.addEventListener('pointermove',e=>{if(!g||!P.has(e.pointerId))return;P.set(e.pointerId,at(e));const bw=box.clientWidth;
-  if(g.pinch){if(P.size<2)return;const [a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s0=bw/120*g.z0;
-   const cx=g.ox+g.m0[0]/s0,cy=g.oy+g.m0[1]/s0;MV.z=clamp(g.z0*d/g.d0,1,MZ);const s=bw/120*MV.z;MV.ox=cx-m[0]/s;MV.oy=cy-m[1]/s;mvClamp();renderMap();return}
+  if(g.pinch){if(P.size<2)return;const [a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s0=bw/GW()*g.z0;
+   const cx=g.ox+g.m0[0]/s0,cy=g.oy+g.m0[1]/s0;MV.z=clamp(g.z0*d/g.d0,1,MZ_());const s=bw/GW()*MV.z;MV.ox=cx-m[0]/s;MV.oy=cy-m[1]/s;mvClamp();renderMap();return}
   const p=P.get(e.pointerId),dx=p[0]-g.x0[0],dy=p[1]-g.x0[1];if(!g.moved&&Math.hypot(dx,dy)>8)g.moved=true;if(!g.moved)return;
-  if(MV.z>1.01){const s=bw/120*MV.z;MV.ox=g.ox-dx/s;MV.oy=g.oy-dy/s;mvClamp();renderMap()}else if(sc)sc.scrollTop=g.st-dy});
+  if(MV.z>1.01){const s=bw/GW()*MV.z;MV.ox=g.ox-dx/s;MV.oy=g.oy-dy/s;mvClamp();renderMap()}else if(sc)sc.scrollTop=g.st-dy});
  const end=e=>{if(!P.has(e.pointerId))return;const xy=at(e);P.delete(e.pointerId);if(!g)return;
   if(g.pinch){if(P.size===1){const p=[...P.values()][0];g={x0:p,moved:true,st:sc?sc.scrollTop:0,ox:MV.ox,oy:MV.oy}}else if(!P.size){mvDrag=performance.now();g=null}return}
   if(P.size)return;
   if(g.moved)mvDrag=performance.now();
   else if(e.type==='pointerup'&&!g.pin){const now=performance.now();
-   if(now-lastT<350&&lastXY&&Math.hypot(xy[0]-lastXY[0],xy[1]-lastXY[1])<30){lastT=0;zoomAt(MV.z>=MZ-.01?1:Math.floor(MV.z+.01)+1,xy[0],xy[1])}
-   else{lastT=now;lastXY=xy;const s=box.clientWidth/120*MV.z;pick={x:clamp(Math.floor(MV.ox+xy[0]/s),0,119),y:clamp(Math.floor(MV.oy+xy[1]/s),0,79)};drawMap()}}
+   if(now-lastT<350&&lastXY&&Math.hypot(xy[0]-lastXY[0],xy[1]-lastXY[1])<30){lastT=0;{const st=MZS();zoomAt(MV.z>=MZ_()-.01?1:(Math.floor(MV.z/st+.01)+1)*st,xy[0],xy[1])}}
+   else{lastT=now;lastXY=xy;const s=box.clientWidth/GW()*MV.z;pick={x:clamp(Math.floor(MV.ox+xy[0]/s),0,GW()-1),y:clamp(Math.floor(MV.oy+xy[1]/s),0,GH()-1)};drawMap()}}
   g=null};
  box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);box.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')end(e)});
  box.addEventListener('wheel',e=>{e.preventDefault();const xy=at(e);zoomAt(MV.z*Math.exp(-e.deltaY*.002),xy[0],xy[1])},{passive:false})}
@@ -1761,19 +1777,19 @@ function paintMuskeg(x,p){
 // rocks on the sunken reef and boulder point, the open river inlet, the resort with its cabins, and a plowed road out to the fish houses at the river mouth
 function paintIsland(x,p){
  const C=[[8,'#d4e4f4','#c6daf0'],[14,'#bcd3ec','#b0c9e6'],[22,'#a9c3e4','#9fbbe0'],[30,'#98b6dc','#8eaed6'],[999,'#86a6d2','#7c9dcb']];
- for(let y=0;y<80;y++)for(let X=0;X<120;X++){const nz=(hash(X>>2,y>>2)-.5)*.1,e=islandE(X,y)+nz,n=isleN(X,y);
+ for(let y=0;y<160;y++)for(let X=0;X<240;X++){const nz=(hash(X>>2,y>>2)-.5)*.1,e=islandE(X,y)+nz,n=isleN(X,y);
   if(n<1.15&&e<1){p(X,y,n<.7&&hash(X,y)<.5?'#1c2c44':hash(X,y+3)<.2?'#2f4a5c':'#eef4fb');continue}
-  if(e<1){const r=islandInfo(X,y,1),ft=r?r[1]:6,c=C.find(q=>ft<=q[0]);p(X,y,bay(X,y)<.45?c[2]:c[1])}else p(X,y,bay(X,y)<.15?'#ffffff':'#eef4fb')}
- for(let y=2;y<80;y++)for(let X=1;X<119;X++){const e=islandE(X,y)+(hash(X>>2,y>>2)-.5)*.1;if(e>1.12&&hash(X,y)<.15){x.fillStyle=hash(X,y+9)<.5?'#1c2c44':'#2f4a5c';x.fillRect(X,y-2,1,3);x.fillRect(X-1,y,3,1)}}
+  if(e<1&&islandInfo(X,y,1)){const ft=islandInfo(X,y,1)[1],c=C.find(q=>ft<=q[0]);p(X,y,bay(X,y)<.45?c[2]:c[1])}else p(X,y,bay(X,y)<.15?'#ffffff':'#eef4fb')}
+ for(let y=2;y<160;y++)for(let X=1;X<239;X++){const e=islandE(X,y)+(hash(X>>2,y>>2)-.5)*.1;if(e>1.12&&hash(X,y)<.15){x.fillStyle=hash(X,y+9)<.5?'#1c2c44':'#2f4a5c';x.fillRect(X,y-2,1,3);x.fillRect(X-1,y,3,1)}}
  for(const [X,Y,a,b] of ISLES)for(let i=0;i<a*b*.5;i++){const tx=Math.round(X+(hash(i,X)-.5)*a*1.3),ty=Math.round(Y+(hash(i,Y)-.5)*b*1.2);if(isleN(tx,ty)<.8){x.fillStyle=i%2?'#1c2c44':'#16302a';x.fillRect(tx,ty-2,1,3);x.fillRect(tx-1,ty,3,1)}}
- const dots=(cx,cy,rx,ry,n,s,cols)=>{for(let i=0;i<n;i++){const X=Math.round(cx+(hash(i,s)-.5)*rx*2),Y=Math.round(cy+(hash(i,s+1)-.5)*ry*2);if(islandE(X,Y)<.95&&isleN(X,Y)>1.2)p(X,Y,cols[i%cols.length])}};
- dots(14,20,7,6,50,21,['#6a8a4a','#4a6a3a','#6a8a4a']);dots(44,8,12,3,55,23,['#6a8a4a','#4a6a3a','#6a8a4a']);dots(82,47,4,3,18,25,['#6a8a4a','#4a6a3a']);
- dots(58,30,3.5,3,16,27,['#7a8494','#596273','#7a8494']);dots(96,55,4,3,16,29,['#7a8494','#596273','#7a8494']);
- for(let X=37;X<44;X++)for(let y=73;y<80;y++)if(islandE(X,y)<.6&&bay(X,y)<.6)p(X,y,'#5a7fae'); // the inlet stays open: thin ice
- for(let X=9;X<36;X++)p(X,Math.round(63+(X-9)*.16+Math.sin(X*.35)*.6),'#f4f8fc'); // the plowed road out to the fish houses
- [[34,64,'#a83a3a'],[45,62,'#3a6aa8'],[39,60,'#c09a3a'],[48,66,'#3a7a5a']].forEach(([X,Y,c])=>{x.fillStyle=c;x.fillRect(X,Y,3,2);x.fillStyle='#2a1a1a';x.fillRect(X-1,Y-1,5,1)});
- [[1,54],[1,69]].forEach(([X,Y])=>{x.fillStyle='#6b4226';x.fillRect(X,Y,4,3);x.fillStyle='#3a2a1a';x.fillRect(X-1,Y-1,6,1)}); // resort cabins
- x.fillStyle='#c8323c';x.fillRect(1,61,6,3);x.fillRect(2,59,4,2);x.fillStyle='#1a1420';x.fillRect(2,64,2,1);x.fillRect(5,64,2,1)}
+ const dots=(cx,cy,rx,ry,n,s,cols)=>{for(let i=0;i<n;i++){const X=Math.round(cx+(hash(i,s)-.5)*rx*2),Y=Math.round(cy+(hash(i,s+1)-.5)*ry*2);if(islandInfo(X,Y,1)&&isleN(X,Y)>1.2)p(X,Y,cols[i%cols.length])}};
+ dots(24,32,9,8,70,21,['#6a8a4a','#4a6a3a','#6a8a4a']);dots(128,27,15,3,60,23,['#6a8a4a','#4a6a3a','#6a8a4a']);dots(154,80,4,3,18,25,['#6a8a4a','#4a6a3a']);
+ dots(112,66,3.5,3,16,27,['#7a8494','#596273','#7a8494']);dots(199,110,4,3,16,29,['#7a8494','#596273','#7a8494']);
+ for(let X=146;X<155;X++)for(let y=146;y<160;y++)if(islandE(X,y)<.6&&bay(X,y)<.6)p(X,y,'#5a7fae'); // the inlet stays open: thin ice
+ for(let X=6;X<44;X++)p(X,Math.round(127-(X-6)*.35+Math.sin(X*.35)*.6),'#f4f8fc'); // the plowed road out to the fish houses
+ [[38,114,'#a83a3a'],[46,109,'#3a6aa8'],[41,104,'#c09a3a'],[34,120,'#3a7a5a']].forEach(([X,Y,c])=>{x.fillStyle=c;x.fillRect(X,Y,3,2);x.fillStyle='#2a1a1a';x.fillRect(X-1,Y-1,5,1)});
+ [[3,120],[3,135]].forEach(([X,Y])=>{x.fillStyle='#6b4226';x.fillRect(X,Y,4,3);x.fillStyle='#3a2a1a';x.fillRect(X-1,Y-1,6,1)}); // resort cabins
+ x.fillStyle='#c8323c';x.fillRect(2,127,6,3);x.fillRect(3,125,4,2);x.fillStyle='#1a1420';x.fillRect(3,130,2,1);x.fillRect(6,130,2,1)}
 function paintMill(x,p){
  for(let y=0;y<80;y++)for(let X=0;X<120;X++){const n=(hash(X>>2,y>>2)-.5)*.18,e=((X-60)/54)**2+((y-42)/33)**2+n;
   if(e<1)p(X,y,bay(X,y)<.25?'#d4e4f4':'#bcd3ec');else p(X,y,bay(X,y)<.15?'#ffffff':'#eef4fb')}
@@ -1809,7 +1825,7 @@ function drawMap(){if(!$('mapc'))return;renderMap();
   const pullTU=S.tu&&Math.hypot(S.tu.x-pick.x,S.tu.y-pick.y)>TU_RANGE;
   const btns=(here?'<span class="tag">You\'re here</span>':`<button data-go="pick">${devOn('travel')?'Teleport':`${canRide()?'Ride':'Walk'} · ${mn} min`}</button>`)+(canTU&&inTU?`<button data-tu="set">Set tip-up · ${runMin(S.loc,pick)*2+5} min</button>`:'');
   el.innerHTML=row(`${info.name} · ${info.ft} ft`,`${info.name!==info.kind?info.kind:S.gps&&HID[S.lake]&&info.type===HID[S.lake].type?'Only the GPS map shows it':'Unnamed spot'}${(S.press[info.key]||{s:0}).s>3?' · fished hard today':''}${pullTU&&!here?' · too far from your tip-up, you\'d pull it on the way':''}`,`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${btns}</div>`)}}
-function lakeMap(){pick=null;MV={z:1,ox:0,oy:0};
+function lakeMap(){pick=null;MV={z:MZS(),ox:S.loc.x-60,oy:S.loc.y-40};mvClamp(); // opens at Mill Pond scale around your hole: a bigger lake runs off the edges
  const hot=S.tips?tipFor(tipWin()).pin:'';
  let h=`<p class="sm" style="margin:.3em 0 0">${LK().name} · Day ${S.day} · ${fmtT(S.time)} · you're at ${esc(spot().name)}</p><div class="map"><canvas id="mapc"></canvas>${mapPins().map(p=>`<button class="pin${p.id===hot?' hot':''}${p.hid?' hid':''}" data-pin="${p.id}" aria-label="${esc(p.name)}">${esc(p.name)}</button>`).join('')}<div class="mapz"><button data-mz="in" aria-label="Zoom in">+</button><button data-mz="out" aria-label="Zoom out">−</button></div></div><p class="sm" style="margin:.3em 0 0">${S.gps?`GPS: a depth line every ${LK().cstep} ft. The pink pin is a spot only the GPS shows. `:''}Pinch, double-tap or press + to zoom in for names and depths.</p><div id="pickrow"></div>${tipBox()}<div id="turow"></div><div id="wprow"></div>`;
  h+=`<h3>Other lakes</h3>`+Object.values(LAKES).filter(l=>l.id!==S.lake).map(l=>{const own=!l.lic||S.lic[l.id],ok=lakeOK(l),mn=driveMin(l);
