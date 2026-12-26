@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.26-0856">
+<html lang="en" data-version="2026.12.26-0931">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -2045,7 +2045,7 @@ function readCode(t){t=(t||'').replace(/\s+/g,'');if(!t.startsWith('AA1-'))retur
  try{const s=JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));return s&&typeof s==='object'&&typeof s.xp==='number'&&s.log?s:null}catch(e){return null}}
 let pendingLoad=null;
 function saveTab(){const who=DEV?'this dev sandbox':'this copy of the game',hs=S.hints||'auto';
- return `<h3>Word hints</h3><p class="sm">The words in the middle of the screen. Auto drops each one once you've done that thing a few times.</p><div class="tabs">${[['auto','Auto'],['always','Always'],['off','Off']].map(([k,n])=>`<button data-hs="${k}" aria-pressed="${k===hs}">${n}</button>`).join('')}</div>
+ return `<h3>Word hints</h3><p class="sm">The words in the middle of the screen, plus the steps and green marks when you bait the tip-up. Auto drops each one once you've done that thing a few times. Pick Always to bring them all back.</p><div class="tabs">${[['auto','Auto'],['always','Always'],['off','Off']].map(([k,n])=>`<button data-hs="${k}" aria-pressed="${k===hs}">${n}</button>`).join('')}</div>
  <h3>Bait shop tips</h3><p class="sm">A fish, a spot, a time and a bait, on the map and in the shop, plus a nudge when the bite goes slow.</p><div class="tabs">${[[1,'On'],[0,'Off']].map(([k,n])=>`<button data-tp="${k}" aria-pressed="${k===(S.tips?1:0)}">${n}</button>`).join('')}</div>
  <h3>Move my save</h3><p class="sm" style="margin:.3em 0 0">Your progress is saved in ${who} only. To move it, copy your save here, then load it in the other copy (the home-screen app, the Claude test copy, or a new phone).</p>
  <h4>Copy my save</h4><div class="tabs"><button data-sv="copy">Copy my save</button></div><textarea id="svOut" readonly rows="3" hidden></textarea><p class="sm" id="svMsg"></p>
