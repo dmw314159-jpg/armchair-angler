@@ -83,8 +83,9 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 #scLine{min-height:2.6em;color:var(--dim)}
 .card button.wait{opacity:.35}
 .card button.ghost{background:transparent;color:var(--dim);font-weight:400;box-shadow:none}
-.card.bait canvas{width:auto;height:min(48vh,360px);max-width:100%;touch-action:none}
-.card.bait.done canvas{height:min(30vh,240px)}
+.card.bait canvas{width:min(100%,calc(64vh*.8));height:auto;touch-action:none}
+#modal:has(.card.bait){padding:6px}.box:has(.card.bait){padding:8px}
+.card.bait.done canvas{width:min(100%,calc(36vh*.8))}
 .sm{font-size:.78em;color:var(--dim)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:.6em 0 .2em}
 #mb h4{margin:.8em 0 .2em;font-size:.85em;color:var(--dim)}
@@ -377,7 +378,7 @@ const BAITS=[
  {id:'wax',name:'Wax worms',price:0,rank:1,desc:'Tiny grubs. Sunfish love them.',aff:{bluegill:1,pumpkin:1,perch:.7,crappie:.4,walleye:.1,pike:.03,musky:.01,laker:.03,whitefish:.4,cisco:.8,burbot:.05,smallmouth:.12,largemouth:.12},big:0},
  {id:'spikes',name:'Spikes',price:30,rank:1,desc:'Maggots that wiggle. Perch and crappie bite better.',aff:{bluegill:.9,pumpkin:.9,perch:1,crappie:.7,walleye:.2,pike:.05,musky:.02,laker:.05,whitefish:.6,cisco:1,burbot:.1,smallmouth:.2,largemouth:.15},big:.1},
  {id:'minnow',name:'Minnow bucket',price:15,rank:3,daily:1,desc:'Live minnows. Crappie, walleye and pike, and bait for your tip-up. Good for today only.',aff:{bluegill:.2,pumpkin:.15,perch:.8,crappie:1,walleye:1,pike:1,musky:.5,laker:.75,whitefish:.9,cisco:.5,burbot:1,smallmouth:1,largemouth:1},big:.5},
- {id:'sucker',name:'Sucker minnows',price:40,rank:5,daily:1,desc:'Big 6-8 inch minnows. Pike and musky food; small fish can\'t fit them in their mouths. Goes on your tip-up too. Good for today only.',aff:{bluegill:0,pumpkin:0,perch:.04,crappie:.05,walleye:.35,pike:1,musky:1,laker:1,whitefish:.04,cisco:0,burbot:.8,smallmouth:.25,largemouth:.5},big:1},
+ {id:'sucker',name:'Sucker minnows',shop:'12 sucker minnows',price:40,rank:5,daily:1,desc:'A dozen big 6-8 inch minnows. Pike and musky food; small fish can\'t fit them in their mouths. Goes on your tip-up too. Good for today only.',aff:{bluegill:0,pumpkin:0,perch:.04,crappie:.05,walleye:.35,pike:1,musky:1,laker:1,whitefish:.04,cisco:0,burbot:.8,smallmouth:.25,largemouth:.5},big:1},
 ];
 // Bait that only keeps for the day you buy it: S.minnowDay, S.suckerDay
 const dayBait=id=>S[id+'Day']===S.day;
@@ -991,7 +992,7 @@ function btDown(x,y){const g=BG;if(!g)return;
  if(g.ph==='push')g.holding=true}
 function btUp(){const g=BG;if(!g)return;if(g.ph==='net'&&g.net&&!g.auto)btScoop();else if(g.ph==='push'&&g.holding)btSet()}
 function btScoop(forced){const g=BG,n=g.net;g.net=null;if(!n)return;let hit=null;
- if(forced!=null)hit=forced?g.mins[0]:null;else for(const m of g.mins)if(Math.hypot(m.x-n.x,m.y-n.y)<10){hit=m;break}
+ if(forced!=null)hit=forced?g.mins[0]:null;else for(const m of g.mins)if(Math.hypot(m.x-n.x,m.y-n.y)<12){hit=m;break} // net hoop radius 13 (was 11, with 10 to scoop, until 2026-12-26)
  g.tries++;if(hit){g.ph='caught';g.caughtAt=g.T;sfx.nib();g.msg=g.tries===1?'Got one on the first scoop!':`Got one after ${g.tries} scoops.`}
  else{sfx.miss();g.msg=['Missed. They see the net coming.','Missed. Try trapping one against the wall.','Missed. Cold fingers!'][Math.min(2,g.tries-1)]}}
 function btSet(){const g=BG;g.holding=false;g.hooks.push({t:g.hookT,d:g.d});sfx.jig();
@@ -1047,9 +1048,9 @@ function btDraw(g){const cv=$('btv');if(!cv)return;BQ=cv.getContext('2d');BQ.set
   for(let y=-BTR;y<=BTR;y++){const w=Math.round(Math.sqrt(Math.max(0,BTR*BTR-y*y)));bq(BTC[0]-w,BTC[1]+y,2*w,1,y<-BTR*.6?'#4f8cc0':'#3f7fb8')}
   for(let i=0;i<30;i++){const a=i*2.4,r=(i*17)%BTR;bq(BTC[0]+Math.cos(a)*r,BTC[1]+Math.sin(a)*r,1,1,'#5a98cc')}
   for(const m of g.mins)btTop(m.x,m.y,m.a,g.sucker?14:10,g.sucker?'#7a6440':'#9aa8b0');
-  if(g.net){const n=g.net;for(let a=0;a<6.28;a+=.12)bq(n.x+Math.cos(a)*11,n.y+Math.sin(a)*11,1,1,'#2a2a2a');
-   for(let y=-10;y<=10;y+=2)for(let x=-10;x<=10;x+=2)if(x*x+y*y<100)bq(n.x+x,n.y+y,1,1,'#1a2a3a88');
-   const ang=Math.atan2(n.y-190,n.x-150);for(let k=12;k<60;k++)bq(n.x-Math.cos(ang)*k,n.y-Math.sin(ang)*k,2,2,'#7a5a3a')}
+  if(g.net){const n=g.net,NR=13;for(let a=0;a<6.28;a+=.06){const c=Math.cos(a),s=Math.sin(a);bq(n.x+c*(NR+1),n.y+s*(NR+1),1,1,'#1a1a1a');bq(n.x+c*NR,n.y+s*NR,1,1,'#ffb03a');bq(n.x+c*(NR-1),n.y+s*(NR-1),1,1,'#ffb03a')} // a bright hoop you can see around your finger
+   for(let y=-NR+2;y<=NR-2;y+=2)for(let x=-NR+2;x<=NR-2;x+=2)if(x*x+y*y<(NR-2)*(NR-2))bq(n.x+x,n.y+y,1,1,'#1a2a3aaa');
+   const ang=Math.atan2(n.y-190,n.x-150);for(let k=NR+1;k<NR+50;k++)bq(n.x-Math.cos(ang)*k,n.y-Math.sin(ang)*k,2,2,'#7a5a3a')}
   return}
  if(g.ph==='result'){const r=g.res,T=g.T,f=fishOf(),L=g.sucker?44:34,Hh=g.sucker?6:4,ax=80,ay=110; // the bait under the hole
   bq(0,0,BTW,BTH,'#1c3a5c');for(let i=0;i<24;i++)bq((i*41)%BTW,(i*23+T*6)%BTH,1,1,'#2a5482');bq(0,0,BTW,10,'#d8e6f2');bq(74,0,12,10,'#1c3a5c');
@@ -1742,7 +1743,7 @@ function ownItem(kind,x,ownKey,curKey){return S[curKey]===x.id?IN_USE:S[ownKey].
  :x.need&&!S.lic[x.need]?{st:'lock',tag:'License',say:`You'll want a ${LAKES[x.need].name} license first.`,act:`<span class="tag lk">${LAKES[x.need].name} license</span>`}:shopBuy(kind,x.id,x.price,gearRank(x))}
 function shopItems(tab){const it=(id,icon,name,desc,s)=>Object.assign({id:String(id),icon,name,desc},s);
  if(tab==='bait')return BAITS.map(x=>{const own=x.daily?dayBait(x.id):S.baits.includes(x.id);
-  return it(x.id,x.id,x.name,x.desc,S.bait===x.id?IN_USE:own?Object.assign(useIt('bait',x.id),x.daily?{tag:'Today\'s',say:'You\'ve got today\'s.'}:{}):shopBuy('bait',x.id,x.price,x.rank))});
+  return it(x.id,x.id,x.shop||x.name,x.desc,S.bait===x.id?IN_USE:own?Object.assign(useIt('bait',x.id),x.daily?{tag:'Today\'s',say:'You\'ve got today\'s.'}:{}):shopBuy('bait',x.id,x.price,x.rank))});
  if(tab==='lure')return LURES.map(x=>it(x.id,x.id,x.name,x.desc,ownItem('lure',x,'lures','lure')));
  if(tab==='rod')return [...RODS.map(x=>it(x.id,x.id,x.name,x.desc,ownItem('rod',x,'rods','rod'))),...LINES.map(x=>it(x.id,x.id,x.name,x.desc,ownItem('line',x,'lines','line'))),
   it('ldr','ldr','Steel leader','Pike and musky teeth cut line. A leader stops the bite-offs, but fish without teeth see it and bite a bit less. It goes on both lines.',
