@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.29-1915">
+<html lang="en" data-version="2026.12.29-1943">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -512,7 +512,7 @@ const gearRank=x=>S.oldMuskeg&&x.was?x.was:x.rank;
 const DEVKEY='armchair-angler-devmode';let DEV=false;try{DEV=localStorage.getItem(DEVKEY)==='1'}catch(e){}
 const KEY=DEV?'armchair-angler-dev':'armchair-angler-v1',OLD_KEY='hardwater-v1';
 const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null,hints:'auto',holes:0,tuHooks:0,baited:0,
- lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0,tips:1,junk:{},atv:0,gps:0,wps:{},oldMuskeg:0,wxSeed:1+(Math.random()*9973|0)});
+ lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0,tips:1,hookBar:0,junk:{},atv:0,gps:0,wps:{},oldMuskeg:0,wxSeed:1+(Math.random()*9973|0)});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||(DEV?null:localStorage.getItem(OLD_KEY)));if(s){
  if(!s.v){ // migrate v1 save
@@ -996,13 +996,13 @@ function jig(){jigStroke();lift=1;lastJig=lastMove=T;taps.push(T);stillT=0;dropp
 // bubbles rising off the fish: the bite cue on the flasher and live sonar. 1 for a peck, 3 for a bite, 6 for a rocket
 function bubbles(f,n){for(let i=0;i<n;i++)BUBS.push({t:-i*.12,dur:1.2,fx:f.x,fd:f.d,dx:rnd(-2,2),ph:rnd(0,6)})}
 let quietT=0;
-function startBite(f){biter=f;quietT=0;f.state='bite';f.t=0;
+function startBite(f){biter=f;quietT=0;f.state='bite';f.t=0;biteAge=0;
  if(f.bt==='picker'){f.pecks=1+(Math.random()*3|0);biteStage='nibble';biteT=rnd(.25,.4);bubbles(f,1);sfx.nib();return}
- if(f.bt==='lifter'){biteStage='slack';biteT=winFor(f)*1.1;bubbles(f,3);sfx.bite();return}
+ if(f.bt==='lifter'){biteStage='slack';biteLen=biteT=winFor(f)*1.1;bubbles(f,3);sfx.bite();return}
  const q=f.q;biteAge=0;
  if(q&&q.bite==='tap'){f.pecks=2;biteStage='nibble';biteT=rnd(.22,.36);bubbles(f,1);sfx.nib();return} // a curious fish taps it a few times first
  const nib=f.sp.long||f.sp.id==='laker'?.1:.2;f.pecks=0;
- if(Math.random()<nib){biteStage='nibble';biteT=rnd(.4,.8);bubbles(f,1);sfx.nib()}else{biteStage='bite';biteT=winFor(f);bubbles(f,q&&q.bite==='slam'?6:q&&q.bite==='tick'?1:3);sfx.bite()}}
+ if(Math.random()<nib){biteStage='nibble';biteT=rnd(.4,.8);bubbles(f,1);sfx.nib()}else{biteStage='bite';biteLen=biteT=winFor(f);bubbles(f,q&&q.bite==='slam'?6:q&&q.bite==='tick'?1:3);sfx.bite()}}
 // a fish that's checked the bait over decides whether to commit (same odds the old bite roll used)
 // (since 2026-12-29 the fish's mood changes it: bold ones commit more, shy ones less, a fired-up grumpy one more)
 const commits=f=>Math.random()<(f.sp.picky||1)*clamp(aff(f)*1.1*lureTime()*Math.sqrt(act(f.sp))*Math.sqrt(pressure())*wx().commit*(devOn('fast')?3:1)*(f.q?f.q.commit*(1+.25*f.heat):1),f.q?.15:.2,f.q?.95:.92);
@@ -1018,8 +1018,11 @@ function tap(){
   const spook=Math.random()<(biter.q?clamp(.2+biter.q.hes,.2,.9):.55);releaseBiter(spook);toast(spook?'Too early. It spooked.':'Too early, just a peck!');jig();return} // a shy fish spooks more easily than a bold one
  pressT=T;dropping=false;jig()} // the jig starts as the finger lands (since 2026-12-29); held past .18 s it turns into a lift
 function release(){const was=pressT;pressT=-1;if(lifting){lifting=false;stillT=0}else if(was>=0&&mode==='wait')popEnd=Math.max(popEnd,T)} // a tap: the rod drops once the stroke has had its moment
-function hook(){const f=biter;biter=null;biteStage='';f.hd=f.d;const d=diffFor(f); // hd: how deep it was when it bit
- F={f,pw:d,dist:1,ten:.35,stam:1,mode:'steady',mt:1.2,red:0,slack:0,fin:false,fx:-1,fdir:1,warned:false,bo:biteOff(f)};mode='fight';holding=true;sfx.hook()}
+// hk: how well it's hooked (solid, good or barely), from where in the bite you tapped (src/63-hookset.js). A rocket that hooked
+// itself comes here with no bite under way, so it counts as hooked.
+function hook(){const f=biter,g=biteStage==='bite'||biteStage==='slack'?hookGrade(f):'good';biter=null;biteStage='';f.hd=f.d;const d=diffFor(f); // hd: how deep it was when it bit
+ F={f,pw:d,dist:1,ten:.35,stam:1,mode:'steady',mt:1.2,red:0,slack:0,fin:false,fx:-1,fdir:1,warned:false,bo:biteOff(f),hk:g==='early'||g==='late'?'barely':g};mode='fight';holding=true;sfx.hook();
+ if(HOOK_SAY[g])toast(HOOK_SAY[g],g==='solid')}
 // Teeth: with no leader, a musky usually bites through the line partway through the fight, and so do some big pike.
 function biteOff(f){if(!f.sp.teeth||S.useLeader)return 0;const p=f.sp.id==='musky'?.7:f.w>=6?.15:.04;return Math.random()<p?rnd(2,9):0}
 
@@ -1419,7 +1422,7 @@ function update(dt){
    if(biteT<=0){const b=biter;
     if(biteStage==='nibble'&&b.pecks>0){b.pecks--;biteStage='gap';biteT=rnd(.45,.85)*(b.q?b.q.patience:1)}
     else if(biteStage==='gap'){biteStage='nibble';biteT=rnd(.25,.4);biteAge=0;bubbles(b,1);sfx.nib()}
-    else if(biteStage==='nibble'){biteStage='bite';biteAge=0;biteT=winFor(b);bubbles(b,b.q&&b.q.bite==='slam'?6:b.q&&b.q.bite==='tick'?1:3);sfx.bite()}
+    else if(biteStage==='nibble'){biteStage='bite';biteAge=0;biteLen=biteT=winFor(b);bubbles(b,b.q&&b.q.bite==='slam'?6:b.q&&b.q.bite==='tick'?1:3);sfx.bite()}
     else{b.spits=(b.spits||0)+1;releaseBiter(b.bt==='follower'&&b.spits<2?false:Math.random()<.45);toast(b.bt==='lifter'?'Missed it. That slack line was the bite.':'Missed it...');sfx.miss()}}}
  }
  if(mode==='fight')fight(dt);
@@ -1444,6 +1447,9 @@ function fight(dt){const Fi=F,pw=Fi.pw;if(Fi.junk){junkFight(dt);return}
   if(Fi.mode==='steady'){const r=Math.random();if(r<.4+.3*pw){Fi.mode='warn';Fi.mt=.6;sfx.warn()}else if(r<.75){Fi.mode='charge';Fi.mt=rnd(.7,1.3)}else Fi.mt=rnd(.8,1.5)}
   else if(Fi.mode==='warn'){Fi.mode='run';Fi.mt=rnd(.8,1.6)*(.6+pw)}
   else{Fi.mode='steady';Fi.mt=rnd(1,2.2)*(1.2-pw*.5)}}
+ // barely hooked (src/63-hookset.js): reeling through a head shake can throw the hook, checked once a shake, a quarter second in
+ if(Fi.mode==='warn'&&Fi.hk==='barely'&&!Fi.shook&&Fi.mt<.45){Fi.shook=true;if(holding&&Math.random()<.7*HOOK_PAIN){lost('It shook the hook. It was only in the lip.');return}}
+ if(Fi.mode!=='warn')Fi.shook=false;
  const k=.5+.5*Fi.stam;
  // hand-lining a tip-up fish: no rod to soak up the runs, so they pull harder on the line
  const pull={steady:.08+.22*pw,warn:.08+.22*pw,run:(.5+.4*pw)*k,charge:-.3}[Fi.mode]*(Fi.hl&&Fi.mode!=='charge'?1.12:1);
@@ -1455,7 +1461,7 @@ function fight(dt){const Fi=F,pw=Fi.pw;if(Fi.junk){junkFight(dt);return}
  Fi.dist=clamp(Fi.dist,0,1);Fi.stam=Math.max(0,Fi.stam-dt*(Fi.mode==='run'?.07:.02));
  const snap=snapNow();
  if(Fi.ten>snap){Fi.red+=dt;if(Fi.red>.45){lost('Snap! Too much tension.');return}}else Fi.red=Math.max(0,Fi.red-dt*2);
- if(Fi.ten<.13){Fi.slack+=dt;if(Fi.slack>1.1){lost('Slack line. The hook popped out.');return}}else Fi.slack=Math.max(0,Fi.slack-dt*1.5);
+ if(Fi.ten<.13){Fi.slack+=dt;if(Fi.slack>slackMax(Fi)){lost(Fi.hk==='barely'?'Slack line. It was barely hooked and it fell off.':'Slack line. The hook popped out.');return}}else Fi.slack=Math.max(0,Fi.slack-dt*1.5);
  lureD=LB*Fi.dist;Fi.f.x=Math.sin(T*3)*.03*(Fi.mode==='run'?3:1);Fi.f.d=lureD+.01;
  if(holding){tickT-=dt;if(tickT<=0){sfx.tick();tickT=.09}}
  if(Fi.dist<=0){Fi.fin=true;Fi.fx=Math.random()<.5?-1:1;Fi.fdir=-Fi.fx;Fi.fph=rnd(0,6);holding=false;toast('At the hole! Line up its head.')}
@@ -1466,6 +1472,35 @@ const FIN_PX=26,FIN_WIN=.28; // speed doubled again 2026-12-15 (Devin: still too
 function finaleTap(){const Fi=F;if(Math.abs(Fi.fx)<FIN_WIN*winNow()){land();return}sfx.miss();
  if(Math.random()<.3+.3*Fi.pw){lost('It shook off at the hole!');return}
  Fi.fin=false;Fi.dist=.14;Fi.mode='steady';Fi.mt=1;Fi.ten=.6;toast('Missed the hole! It slid back down.')}
+
+/*@src 63-hookset.js*/
+/* ================= the hookset (2026-12-29) =================
+   From the Hookset lab (claude.ai artifact "Armchair Angler hookset lab"); Devin: "Yes push it to the game".
+   Where in the bite you tap sets how well the fish is hooked. u = how far into the bite you tapped (0 = the moment it bit,
+   1 = it's about to spit it). Inside p: a solid hookset. Inside g: hooked, the same as before. Anywhere else in the bite: barely
+   hooked. Each bite has its own right moment, the way it does on the ice: hit a tick or a slam fast, wait out a slow pull.
+   The zones are the lab's at its defaults (forgiveness 50, "how much barely hurts" 50).
+   In the fight (src/62-fight.js): a solid hook lasts 1.75 times as long on slack line; a barely hooked fish falls off in half
+   the time, and if you're still reeling a quarter of a second into a head shake it can throw the hook (35%).
+   Rockets that hook themselves, and tip-up fish, count as hooked (never solid). */
+const HOOK_ZONES={thump:{p:[.08,.40],g:[0,.68]},tick:{p:[0,.22],g:[0,.45]},tap:{p:[.1,.45],g:[.03,.7]},
+ weight:{p:[.45,.85],g:[.25,1]},slam:{p:[0,.3],g:[0,.55]},slack:{p:[.05,.4],g:[0,.7]}};
+const HOOK_PAIN=.5; // barely hooked: slack lasts 1-HOOK_PAIN as long, and a head shake throws it at .7*HOOK_PAIN while reeling
+let biteLen=1; // how long this bite lasts in all (set with biteT whenever a real bite or a slack-line bite starts)
+const hookKind=f=>biteStage==='slack'?'slack':f.q?f.q.bite:'thump';
+function hookGrade(f){const z=HOOK_ZONES[hookKind(f)]||HOOK_ZONES.thump,u=clamp(biteAge/Math.max(.05,biteLen),0,1);
+ return u>=z.p[0]&&u<=z.p[1]?'solid':u>=z.g[0]&&u<=z.g[1]?'good':u<(z.p[0]+z.p[1])/2?'early':'late'}
+const HOOK_SAY={solid:'Solid hookset!',early:'Barely hooked: too soon',late:'Barely hooked: too late'};
+// slack line a hooked fish can take before the hook pops out (seconds); 1.1 was the only value before
+const slackMax=Fi=>1.1*(Fi.hk==='solid'?1.75:Fi.hk==='barely'?Math.max(.2,1-HOOK_PAIN):1);
+// The timing bar (Journal > Settings > Hookset bar, off by default): the whole bite, the hooked zone, the solid zone, and where you
+// are in it. A learning aid from the lab; the real cue is the rod tip.
+function drawHookBar(){if(!S.hookBar||mode!=='wait'||!biter||!(biteStage==='bite'||biteStage==='slack'))return;
+ const z=HOOK_ZONES[hookKind(biter)]||HOOK_ZONES.thump,u=clamp(biteAge/Math.max(.05,biteLen),0,1),x0=40,w=100,y0=WT+5;
+ P(x0-1,y0-1,w+2,6,'#070b16');P(x0,y0,w,4,'#33415c');P(x0+z.g[0]*w,y0,(z.g[1]-z.g[0])*w,4,'#2f7a46');P(x0+z.p[0]*w,y0,(z.p[1]-z.p[0])*w,4,'#6ee08a');P(x0+u*w-1,y0-2,2,8,'#ffffff')}
+// how well it's hooked, as three little squares under the fight bar: gold solid, green hooked, red barely
+function drawHookPips(x,y){const hk=F.hk||'good',c=hk==='solid'?'#ffcf4a':hk==='barely'?'#ff6a4a':'#4fd06a',n=hk==='solid'?3:hk==='good'?2:1;
+ for(let i=0;i<3;i++)P(x+i*5,y,4,4,i<n?c:'#33415c')}
 
 /*@src 64-catch.js*/
 /* ================= catch, xp, goals, day ================= */
@@ -1862,7 +1897,8 @@ function drawFight(){
  const x0=10,w=160,y0=WT+5;
  if(!F.fin){P(x0-1,y0-1,w+2,9,'#cfe0f0');P(x0,y0,w,7,'#0b1426');P(x0,y0,w*.13,7,'#33415c');const sn=snapNow();P(x0+w*.13,y0,w*(sn-.13),7,'#1f5a32');P(x0+w*sn,y0,w*(1-sn),7,'#7a1f24');
   const nx=x0+clamp(F.ten,0,1)*w;P(nx-1,y0-2,3,11,F.ten>sn?'#ff5a5f':'#ffcf4a');
-  num(g,Math.max(1,Math.round(F.dist*(F.ft||LAKE)*LB)),x0,y0+11,'#a9c4e4');P(x0+9,y0+15,4,1,'#a9c4e4');
+  num(g,Math.max(1,Math.round(F.dist*(F.ft||LAKE)*LB)),x0,y0+11,'#a9c4e4');P(x0+9,y0+15,4,1,'#a9c4e4');drawHookPips(x0+w-14,y0+11); // how well it's hooked: src/63-hookset.js
+ 
   // with no electronics you see it come up out of the dark, mouth on the line, turning as it changes direction
   if(F.junk&&F.dist<.35){const s=junkLit(F.junk);g.globalAlpha=clamp((.35-F.dist)*3,0,.9);g.drawImage(s,Math.round(HX-s.width/2),Math.round(dy(vD)-s.height/2+Math.sin(T*2)*.8));g.globalAlpha=1}
   else if(curView()==='murk'&&F.dist<.35){const s=fishSprite(F.f.sp,Math.min(40,F.f.sp.len),vFace<0),sq=Math.max(.3,Math.abs(vFace)),sw=Math.round(s.width*sq);g.globalAlpha=clamp((.35-F.dist)*3,0,.8);
@@ -1901,7 +1937,7 @@ function draw(){
  const p=phase(),dark=(clamp(hr()-17,0,1)*.35+p.dusk*.12+p.dawn*.08)*(1-p.night);
  if(dark>0){g.fillStyle=`rgba(20,16,50,${dark})`;g.fillRect(0,0,W,v==='murk'?H:WT)}
  if(p.night>0){g.globalAlpha=p.night;g.drawImage(NDARK,0,0);if(v==='murk'){g.fillStyle='rgba(4,6,24,.45)';g.fillRect(0,WT,W,H-WT)}g.globalAlpha=1;lantern(g,LX,LY,Math.sin(T*9)+Math.sin(T*23)*.5+.6)}
- if(mode==='fight')drawFight()}
+ if(mode==='fight')drawFight();drawHookBar()} // the hookset bar (a setting): src/63-hookset.js
 
 /*@src 80-hud.js*/
 /* ================= HUD + UI ================= */
@@ -2072,6 +2108,7 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
  if(t.dataset.jt){jTab=t.dataset.jt;journal();return}
  if(t.dataset.sv){saveAct(t.dataset.sv);return}
  if(t.dataset.tp){S.tips=+t.dataset.tp;save();journal();return}
+ if(t.dataset.hb){S.hookBar=+t.dataset.hb;save();journal();return}
  if(t.dataset.hs){S.hints=t.dataset.hs;save();lastHint='';journal();return}
  const k=t.dataset.k,id=t.dataset.id;if(!k)return;
  if(k==='use'){S[t.dataset.c]=id;save();hud();shop();return}
@@ -2352,6 +2389,7 @@ let pendingLoad=null;
 function saveTab(){const who=DEV?'this dev sandbox':'this copy of the game',hs=S.hints||'auto';
  return `<h3>Word hints</h3><p class="sm">The words in the middle of the screen, plus the steps and green marks when you bait the tip-up. Auto drops each one once you've done that thing a few times. Pick Always to bring them all back.</p><div class="tabs">${[['auto','Auto'],['always','Always'],['off','Off']].map(([k,n])=>`<button data-hs="${k}" aria-pressed="${k===hs}">${n}</button>`).join('')}</div>
  <h3>Bait shop tips</h3><p class="sm">Ask the owner at the bait shop and he'll tell you a fish, a spot, a time and a bait, and maybe a hot spot. What he tells you goes on the lake map, plus a nudge when the bite goes slow. Off: he keeps it to himself.</p><div class="tabs">${[[1,'On'],[0,'Off']].map(([k,n])=>`<button data-tp="${k}" aria-pressed="${k===(S.tips?1:0)}">${n}</button>`).join('')}</div>
+ <h3>Hookset bar</h3><p class="sm">When a fish bites, a bar shows the whole bite, the green zone for a good hookset and the bright green for a solid one. A practice aid: the real cue is the rod tip.</p><div class="tabs">${[[1,'On'],[0,'Off']].map(([k,n])=>`<button data-hb="${k}" aria-pressed="${k===(S.hookBar?1:0)}">${n}</button>`).join('')}</div>
  <h3>Move my save</h3><p class="sm" style="margin:.3em 0 0">Your progress is saved in ${who} only. To move it, copy your save here, then load it in the other copy (the home-screen app, the Claude test copy, or a new phone).</p>
  <h4>Copy my save</h4><div class="tabs"><button data-sv="copy">Copy my save</button></div><textarea id="svOut" readonly rows="3" hidden></textarea><p class="sm" id="svMsg"></p>
  <h4>Load a save</h4><p class="sm">Paste a save code below. It replaces the game in ${who}.</p><textarea id="svIn" rows="3" placeholder="AA1-..."></textarea>
