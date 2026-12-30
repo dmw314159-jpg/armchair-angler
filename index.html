@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.29-1833">
+<html lang="en" data-version="2026.12.29-1904">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -915,11 +915,12 @@ const sfx={jig:()=>tone(260,190,.05,'triangle',.06),nib:()=>tone(520,480,.03,'si
 /* ================= state ================= */
 let mode='title',T=0,lastJig=-9,taps=[],jigOff=0,lift=0,bend=0,lureD=LB,rodTrem=0;
 // Bait control (2026-12-14, from the bite lab): hold to lift, let go and it stays put, tap to jig in place.
-// liftD and hop are fractions of the depth, like lureD. lastMove = last jig or lift (what draws fish in).
+// liftD is a fraction of the depth, like lureD: how much line is reeled in. lastMove = last jig or lift (what draws fish in).
+// Since 2026-12-29 the jig itself (the rod stroke, the bait on the line, its fall) lives in src/48-jig.js. hop is no longer used.
 let liftD=0,hop=0,pressT=-1,lifting=false,dropping=false,liftFrom=0,stillT=0,lastMove=-9,BUBS=[];
 const resetBait=(noJunk)=>{liftD=0;hop=0;pressT=-1;lifting=false;dropping=false;jigOff=0;junkIn=0;if(!deep()&&!noJunk)junkCheck();
  if(deep()){liftD=LB-3*FT;dropping=true} // deep water: the bait starts up top and has to fall. Tap to stop it on the way.
- lureD=LB-liftD};
+ jigReset();lureD=LB-liftD};
 /* What you SEE of the bait, the line and a hooked fish (2026-12-15). Looks only: the game logic never reads any of this.
    vD follows lureD and vTip follows the rod tip's lift on a spring, so a lift, a drop and a jig start and stop softly instead of
    snapping. EASE is how tight the spring is: 22 trails the real bait by about a tenth of a second. Higher = snappier.
@@ -931,8 +932,10 @@ const spring=(x,v,to,w,dt)=>{const e=Math.exp(-w*dt),d=x-to,c=v+w*d;return [to+(
 function viewTick(dt){
  const fight=F&&(mode==='fight'||mode==='pause');
  if(mode==='drill'||mode==='title'){vD=lureD;vDv=0}
- [vD,vDv]=spring(vD,vDv,lureD,(EASE+22*Math.min(1,hop/FT*2))*(Math.abs(vD-lureD)>.3?.4:1),dt); // tighter during a jig, so the hop still pops; looser for a big jump (reeling up after a lost fish)
- [vTip,vTipv]=spring(vTip,vTipv,lift*7+(dropping?3:Math.min(12,liftD/FT*1.5)),EASE*1.2,dt);
+ // while jigging, lureD is already smooth (src/48-jig.js), so vD follows it closely; looser for a big jump (reeling up after a lost fish)
+ [vD,vDv]=spring(vD,vDv,lureD,Math.abs(vD-lureD)>.3?EASE*.4:mode==='wait'?90:EASE,dt);
+ [vTip,vTipv]=spring(vTip,vTipv,jRod*9+(dropping?3:Math.min(12,liftD/FT*1.5)),EASE*1.2,dt);
+ if(mode!=='wait')vBX*=Math.exp(-dt*6);
  if(!fight){vF=null;[vX,vXv]=spring(vX,vXv,0,10,dt);return}
  if(mode==='pause')return;
  if(vF!==F){vF=F;vMode='';vSide=hash(F.f.w*91,T)<.5?-1:1;vX=sxF(F.f.x)-SCX;vXv=0;vFace=vSide}
@@ -987,7 +990,7 @@ function pickBT(sp){const p=phase(),ws=Object.entries(BITES[sp.id]||{follower:1}
  let r=Math.random()*ws.reduce((a,x)=>a+x[1],0);for(const [k,w] of ws){r-=w;if(r<=0)return k}return ws[0][0]}
 const homeState=f=>f.bt==='follower'||f.bt==='lifter'?'under':f.bt==='looker'?'stare':'inspect';
 const aff=f=>(bait().aff[f.sp.id]||0)*(lure().mult[f.sp.id]||1)*(S.useLeader&&!f.sp.teeth?.75:1);
-function jig(){hop=Math.min(1.4*FT,hop+.7*FT);lift=1;lastJig=lastMove=T;taps.push(T);stillT=0;sfx.jig();
+function jig(){jigStroke();lift=1;lastJig=lastMove=T;taps.push(T);stillT=0;dropping=false;sfx.jig(); // the rod stroke itself: src/48-jig.js
  for(const f of fish)if(f.state==='stare')f.d=Math.min(.97,f.d+.5*FT)} // jigging at a looker pushes it back
 // bubbles rising off the fish: the bite cue on the flasher and live sonar. 1 for a peck, 3 for a bite, 6 for a rocket
 function bubbles(f,n){for(let i=0;i<n;i++)BUBS.push({t:-i*.12,dur:1.2,fx:f.x,fd:f.d,dx:rnd(-2,2),ph:rnd(0,6)})}
@@ -1009,12 +1012,64 @@ function tap(){
  if(mode!=='wait')return;
  if(biter){if(biteStage==='bite'||biteStage==='slack'){hook();return}
   const spook=Math.random()<.55;releaseBiter(spook);toast(spook?'Too early. It spooked.':'Too early, just a peck!');jig();return}
- pressT=T;dropping=false} // a short press is a jig (on release); a long one lifts
-function release(){const was=pressT;pressT=-1;if(lifting){lifting=false;stillT=0}else if(was>=0&&mode==='wait'&&T-was<.18)jig()}
+ pressT=T;dropping=false;jig()} // the jig starts as the finger lands (since 2026-12-29); held past .18 s it turns into a lift
+function release(){const was=pressT;pressT=-1;if(lifting){lifting=false;stillT=0}else if(was>=0&&mode==='wait')popEnd=Math.max(popEnd,T)} // a tap: the rod drops once the stroke has had its moment
 function hook(){const f=biter;biter=null;biteStage='';f.hd=f.d;const d=diffFor(f); // hd: how deep it was when it bit
  F={f,pw:d,dist:1,ten:.35,stam:1,mode:'steady',mt:1.2,red:0,slack:0,fin:false,fx:-1,fdir:1,warned:false,bo:biteOff(f)};mode='fight';holding=true;sfx.hook()}
 // Teeth: with no leader, a musky usually bites through the line partway through the fight, and so do some big pike.
 function biteOff(f){if(!f.sp.teeth||S.useLeader)return 0;const p=f.sp.id==='musky'?.7:f.w>=6?.15:.04;return Math.random()<p?rnd(2,9):0}
+
+/*@src 48-jig.js*/
+/* ================= the jig: the rod moves, the bait hangs on the line (2026-12-29) =================
+   From the Jig lab (claude.ai artifact "Armchair Angler jig lab"), Devin's pick: the tap control (tap to jig, hold to lift,
+   let go and it stays put), with his tuning. What changed from the old jig:
+   - the jig starts the moment your finger lands, not when you let go (so a hold starts with a small hop before the lift);
+   - the rod tip snaps up and the bait follows it on the line, so the pop eases in;
+   - on the way down the line goes slack and the bait falls at its own lure's speed, fluttering: a tungsten jig drops straight
+     and fast, a spoon wobbles and slides off to one side;
+   - a lift speeds up and slows down instead of starting and stopping at full speed;
+   - the pause the fish eat on (stillT) starts once the bait has settled, not while it's still falling.
+   The fish code reads the same names as before: lureD, liftD (line reeled in, a fraction of the depth), lastJig, lastMove,
+   stillT, taps. Heights here are game feet above the resting spot: lureD = LB - bH*FT.
+   JIG: Devin's settings from the lab (2026-12-29, tuned on the rattle spoon in 60 ft): jig height .9 ft, snap 17,
+   lift 2.6 ft/s, lift smoothing .28 s. They apply to every lure. JIG_FALL: each lure's own fall, the lab's per-lure settings
+   (sink: ft/s on a slack line; flutter 0-100; spin: how fast it wobbles; glide: spoons slide off to one side). */
+const JIG={h:.9,snap:17,lift:2.6,ease:.28,pop:.12};
+const JIG_FALL={plain:{sink:1.3,flutter:25,spin:.7,glide:0},tung:{sink:3.4,flutter:8,spin:1.4,glide:0},glow:{sink:2.2,flutter:18,spin:1,glide:0},
+ rattle:{sink:1.9,flutter:70,spin:.8,glide:1},tube:{sink:1.7,flutter:45,spin:1.8,glide:.4}};
+const jigFall=()=>JIG_FALL[S.lure]||JIG_FALL.glow;
+// how fast it goes down when you let line out (the Drop button, deep water): 6 ft/s for the glow jig, as before; tungsten 9.3, the rattle spoon 5.2, the plain hook 3.5
+const dropSpd=()=>{const L=jigFall();return Math.max(L.sink,6*L.sink/2.2)};
+// jRod: how far the rod tip is raised for a stroke (ft; "rod" alone is taken by rod(), your rod gear), jRodT where it's headed, popEnd when a tapped stroke comes back down.
+// bH, bV: the bait's height and speed. reelV: how fast line is coming in (ft/s, eased). vBX: the bait's sideways flutter (pixels).
+let jRod=0,jRodV=0,jRodT=0,popEnd=0,bH=0,bV=0,reelV=0,slackH=0,flF=0,flPh=0,flGl=0,flDir=1,vBX=0;
+function jigReset(){jRod=jRodV=jRodT=popEnd=0;bH=liftD/FT;bV=0;reelV=0;slackH=0;flF=0;flGl=0;vBX=0}
+function jigStroke(){jRodT=Math.min(1.6*JIG.h,Math.max(jRod,0)+JIG.h);popEnd=T+JIG.pop}
+function jigTick(dt){const liftMax=Math.max(0,LB-2*FT);
+ // a hold turns into a lift: the rod's height moves into the reel, so nothing jumps
+ if(pressT>=0&&!lifting&&T-pressT>=.18&&!biter){lifting=true;dropping=false;liftD=Math.min(liftMax,liftD+jRod*FT);jRod=jRodV=jRodT=0;popEnd=0;liftFrom=liftD}
+ if(pressT<0&&popEnd&&T>=popEnd){jRodT=0;popEnd=0} // a tap: the rod comes back down once the stroke has had its moment
+ if(dropping&&(jRod||jRodT)){liftD=Math.min(liftMax,liftD+jRod*FT);jRod=jRodV=jRodT=0;popEnd=0}
+ const want=lifting?JIG.lift*(deep()?1.5:1):0;
+ reelV+=(want-reelV)*(1-Math.exp(-dt/Math.max(.02,JIG.ease*(want?1:.45)))); // eases in over the smoothing time, stops in about half that
+ if(Math.abs(reelV)<.002&&!want)reelV=0;
+ if(dropping){liftD-=dropSpd()*FT*dt;if(deep())lastMove=T;if(liftD<=0){liftD=0;dropping=false;junkCheck()}} // the line follows the bait down at its own speed, so a tap stops it where it is. A bait falling past fish in deep water gets noticed
+ else{liftD=clamp(liftD+reelV*FT*dt,0,liftMax);if(liftD>=liftMax&&reelV>0)reelV=0}
+ if(Math.abs(reelV)>.05)lastMove=T;
+ [jRod,jRodV]=spring(jRod,jRodV,jRodT,18+.42*JIG.snap,dt);
+ // the bait on the line: pulled up on a tight line, sinking at its own speed on a slack one
+ const L=jigFall(),base=liftD/FT,sink=dropping?dropSpd():L.sink,K=260,C=2*Math.sqrt(K)*.7,floor=-(1-LB)/FT+.15,n=Math.ceil(dt/.004),h=dt/n;
+ for(let i=0;i<n;i++){const tgt=base+jRod,a=bH<tgt?K*(tgt-bH)-C*bV:8*(-sink-bV);bV+=a*h;bH+=bV*h;if(bH<floor){bH=floor;bV=0}}
+ slackH=Math.max(0,bH-(base+jRod));
+ // flutter: side to side while it falls, settling back under the hole when the line comes tight (looks only)
+ const falling=slackH>.02&&bV<-.15;
+ flF+=((falling?1:0)-flF)*Math.min(1,dt*(falling?7:4));
+ flPh+=dt*(5+7*Math.min(1.5,-Math.min(0,bV)/Math.max(.5,L.sink)))*L.spin*2;
+ if(falling&&flGl===0)flDir=hash(T*7.3,bH*3.1)<.5?-1:1; // a hash, not Math.random, so the fish's dice are left alone
+ flGl+=((falling?L.glide*flDir:0)-flGl)*Math.min(1,dt*(falling?1.6:3));
+ vBX=(L.flutter/100*3*Math.sin(flPh))*flF+flGl*5;
+ lureD=LB-bH*FT;
+ if(pressT<0&&!lifting&&!dropping&&Math.abs(bV)<.25&&Math.abs(reelV)<.05&&slackH<.05&&Math.abs(jRod-jRodT)<.05&&jRodT===0)stillT+=dt;else stillT=0}
 
 /*@src 50-drill-tipup.js*/
 /* ================= drilling ================= */
@@ -1227,13 +1282,8 @@ function update(dt){
  tickTime(dt);S.cold=devOn('nocold')?0:clamp(S.cold+dt/60*shelter().cold*coldMul(),0,1);
  if(mode==='wait'&&!biter){if(S.time>=dayEnd()){if(S.lantern&&S.time<LATE-15)duskCard();else endDay();return}if(S.cold>=1){warmUp();return}}
  if(mode==='wait'){
-  if(pressT>=0&&!lifting&&T-pressT>=.18&&!biter){lifting=true;liftFrom=liftD;dropping=false}
   const liftMax=Math.max(0,LB-2*FT);
-  if(lifting){liftD=Math.min(liftMax,liftD+2.6*FT*dt*(deep()?1.5:1));lastMove=T}
-  if(dropping){liftD-=6*FT*dt;if(deep())lastMove=T;if(liftD<=0){liftD=0;dropping=false;junkCheck()}} // a bait falling past fish in deep water gets noticed
-  hop*=Math.exp(-dt*6);if(hop<.0005)hop=0;
-  lureD=LB-liftD-hop;
-  if(!lifting&&!dropping&&pressT<0&&hop<.2*FT)stillT+=dt;else stillT=0;
+  jigTick(dt); // the rod, the line and the bait (src/48-jig.js): sets liftD, lureD, lastMove and stillT
   const pm=pressure(),sp=spot();spawnT-=dt*BITE_PACE*(1+taps.length*.3)*pm*sp.life*envLife(sp)*nightLife(sp)*(devOn('fast')?3:1);if(spawnT<=0){if(fish.length<4)spawn();spawnT=rnd(3,8)}
   // a roaming school of perch sometimes cruises across open flats
   if(sp.school&&fish.length<2&&Math.random()<dt*.006){const side=Math.random()<.5?-1:1;for(let i=0;i<4;i++){const f={sp:SPI.perch,w:rnd(.25,.9),x:side*(1.2+i*.07),d:rnd(.78,.94),vx:-side*.11,state:'roam',t:0,ph:rnd(0,6),face:-side,dur:0};fish.push(f)}}
@@ -1523,7 +1573,7 @@ function drawAuger(){const up=(drill.n%2)?1:0;P(HX,96,1,ICE-96+Math.min(8,drill.
  const p=drill.n/drill.need;P(HX-14,86,28,4,'#070b16');P(HX-13,87,26*p,2,'#ffcf4a');
  P(HX-6,ICE,13,WT-ICE,'#a9d2f0');P(HX-6,ICE,13,Math.round((WT-ICE)*p),'#123459');
  for(const c of CHIPS)P(c.x,c.y,1,1,'#ffffff')}
-function drawMurk(){for(const m of MOTE)P(m.x,m.y,1,1,'#2d5a86');const ly=dy(vD)|0,x0=holeX()*1.3,x1=F?fishX():0;for(let y=WT;y<ly;y++){const a=1-(y-WT)/48,X=Math.round(HX+x0+(x1-x0)*(y-WT)/Math.max(1,ly-WT));if(bay(X,y)<a)P(X,y,1,1,'#a8c4de')}}
+function drawMurk(){for(const m of MOTE)P(m.x,m.y,1,1,'#2d5a86');const ly=dy(vD)|0,x0=holeX()*1.3,x1=F?fishX():vBX;for(let y=WT;y<ly;y++){const a=1-(y-WT)/48,X=Math.round(HX+x0+(x1-x0)*(y-WT)/Math.max(1,ly-WT));if(bay(X,y)<a)P(X,y,1,1,'#a8c4de')}}
 /* ---- cover at each spot (2026-12-14): weeds, timber, junk, rocks, dock posts. Seeded by the spot, so it looks the same every visit.
    Drawn in sonar pixels (180 x 168, the hole at x SCX = 124). Built in "lab pixels" (4 per foot) and scaled by k. ---- */
 // Lists by bottom type, shared by the lakes; "lake:type" picks a list for one lake only (the lake-bottom update, 2026-12-24).
@@ -1663,7 +1713,7 @@ function drawSonar(){SIB.fill(0);for(let i=0;i<500;i++)SNZ[(Math.random()*SNZ.le
  // bottom: a thick hot band that fades down into the mud
  for(let x=0;x<W;x++){const t=sBot(x);for(let y=Math.max(0,t-3);y<SNH;y++){const d=y-t;const k=y*W+x,z=SNZ[k];SIB[k]=d<0?.3*z:d<5?.82+z*.18:Math.max(.15,.82-(d-5)*.04)+(z-.5)*.2}}
  eachCover(sput);
- const ly=sdy(vD),lx=F?fishX():0;for(let y=1;y<ly-2;y++){const k=y*W+Math.round(SCX+lx*y/ly);if(SNZ[k]<.4)SIB[k]=Math.max(SIB[k],.3)}
+ const ly=sdy(vD),lx=F?fishX():vBX;for(let y=1;y<ly-2;y++){const k=y*W+Math.round(SCX+lx*y/ly);if(SNZ[k]<.4)SIB[k]=Math.max(SIB[k],.3)}
  for(const f of fish)sonarFish(f);
  // the bait is drawn across two rows, split by how far it is between them, so it glides instead of stepping a pixel at a time
  const lr=Math.floor(ly),lf=ly-lr,bx=SCX+lx;for(const [o,v] of [[0,.95],[1,.8]]){sput(bx+o,lr,v*(1-lf*.55));sput(bx+o,lr+1,v*(.45+lf*.55))}
