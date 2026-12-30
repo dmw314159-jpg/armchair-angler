@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.26-2153">
+<html lang="en" data-version="2026.12.29-1833">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<meta name="claude:search" content="Armchair Angler is a pixel-art ice fishing game with four lakes: Mill Pond, Pine Narrows, Island Reach and Big Muskeg. Pick a spot on the map, drill a hole, tap to jig, watch the rod tip for a bite, then manage line tension and guide the fish into the hole. Set a tip-up and run when the flag pops, or light a lantern and fish for burbot after dark. Catch panfish, walleye, pike, musky, lake trout, whitefish and cisco, and earn coins, rank and journal goals to unlock lures, rods, shelter and live sonar.">
+<meta name="claude:search" content="Armchair Angler is a pixel-art ice fishing game with four lakes: Mill Pond, Pine Narrows, Island Reach and Big Muskeg. Pick a spot on the map, drill a hole, tap to jig, watch the rod tip for a bite, then manage line tension and guide the fish into the hole. Set a tip-up and run when the flag pops, or light a lantern and fish for burbot after dark. Catch panfish, walleye, pike, musky, lake trout, whitefish and cisco, and follow the winter from first ice to late ice through weather fronts, and earn coins, rank and journal goals to unlock lures, rods, shelter and live sonar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -116,6 +116,12 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 .shz span{font-size:.6em;padding:1px 4px;background:#070b16cc;box-shadow:0 0 0 1px var(--edge)}
 .shz[aria-pressed=true] span{background:var(--gold);color:#241700}
 .shz[data-tab=tip],.shz[data-tab=elec]{align-items:flex-end} /* their labels sit low, off his face and the glass */
+.talk{margin:.5em 0;display:flex;flex-direction:column;gap:.35em}.talk p{margin:0;padding:.45em .6em;font-size:.8em;line-height:1.35;max-width:88%}
+.talk .tl-him{background:#f4efe0;color:#2a1a10;box-shadow:0 0 0 2px var(--edge);align-self:flex-start}.talk .tl-you{background:#2a4d86;color:#eef4fb;box-shadow:0 0 0 2px var(--edge);align-self:flex-end}
+.talk b{display:block;font-size:.85em;opacity:.7}.talk .tnote{color:#a9b8d4;font-style:italic;align-self:center;text-align:center}
+.tch{display:flex;flex-direction:column;gap:6px;margin:.4em 0 .2em}.tch button{text-align:left;min-height:40px}
+.say.bub{position:relative;animation:bub .25s ease-out}.say.bub:after{content:'';position:absolute;top:-8px;left:22px;border:8px solid transparent;border-top:0;border-bottom-color:#f4efe0}
+@keyframes bub{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
 .say{margin:.5em 0;padding:.5em .6em;background:#f4efe0;color:#2a1a10;font-size:.8em;line-height:1.35;box-shadow:0 0 0 2px var(--edge)}
 .shelf{padding:.5em;background:#a87a4a;color:#2a1a10;box-shadow:inset 0 3px 0 #d0a060,0 0 0 2px var(--edge)}
 .shelf>b{font-size:.85em}
@@ -498,7 +504,7 @@ const gearRank=x=>S.oldMuskeg&&x.was?x.was:x.rank;
 const DEVKEY='armchair-angler-devmode';let DEV=false;try{DEV=localStorage.getItem(DEVKEY)==='1'}catch(e){}
 const KEY=DEV?'armchair-angler-dev':'armchair-angler-v1',OLD_KEY='hardwater-v1';
 const fresh=()=>({v:2,coins:0,xp:0,bait:'wax',baits:['wax'],lure:'plain',lures:['plain'],rod:'cane',rods:['cane'],line:'m2',lines:['m2'],shelter:'parka',shelters:['parka'],tier:0,view:'sonar',log:{},goals:{},day:1,time:360,cold:0,loc:{x:24,y:60},press:{},minnowDay:0,daily:{},spotsHit:[],crBig:0,needDrill:true,tipup:0,tu:null,hints:'auto',holes:0,tuHooks:0,baited:0,
- lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0,tips:1,junk:{},atv:0,gps:0,wps:{},oldMuskeg:0});
+ lake:'mill',lic:{},away:{},suckerDay:0,leader:0,useLeader:0,lantern:0,lit:0,wMiss:0,tips:1,junk:{},atv:0,gps:0,wps:{},oldMuskeg:0,wxSeed:1+(Math.random()*9973|0)});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||(DEV?null:localStorage.getItem(OLD_KEY)));if(s){
  if(!s.v){ // migrate v1 save
@@ -542,6 +548,55 @@ function addPress(){const k=spot().key,p=S.press[k]||(S.press[k]={s:0,h:0});p.s+
 function tickTime(min){const before=S.time;S.time+=min;
  const hrs=(S.time-before)/60;for(const p of Object.values(S.press)){p.s=Math.max(0,p.s-hrs*1.2);p.h=Math.max(0,p.h-hrs*.4)}
  tuTick(S.time-before)}
+
+/* ================= the winter's arc and the weather (2026-12-29) =================
+   The calendar: day 1 is Dec 15, and a winter runs 91 days to Mar 15. After that a new winter starts at first ice.
+   Three seasons, blended over 4 days so nothing flips overnight:
+   - first ice (Dec 15 to Jan 4): fish crowd the shallows and feed hard.
+   - mid-winter (Jan 5 to Feb 16): the weeds die back and fish slide out deep; burbot spawn under the ice; lake trout go deeper.
+   - late ice (Feb 17 to Mar 15): fish come back shallow, and walleye, pike and perch stack up near current before the spawn.
+   "Shallow" is 12 ft or less (sliding to none at 20 ft). For lake trout, whitefish and cisco it's 30 ft or less (none at 50 ft).
+   Weather: one kind a day, laid out from the career's own seed (S.wxSeed), so each friend's winter is different. A front comes
+   through about once a week: a few steady days, a falling barometer (the bite turns on), half the time a snowstorm, then a bluebird
+   cold-front day (a tough bite) and a day of clearing. It's all worked out by hash, never Math.random, so the bait shop can forecast
+   it and turning tips on or off never changes the fishing. Numbers are first picks (2026-12-29), to tune once Devin plays them. */
+const WINTER=91,MONTHS=[['Dec',15,31],['Jan',1,31],['Feb',1,28],['Mar',1,15]];
+const wDay=(d=S.day)=>((d-1)%WINTER+WINTER)%WINTER+1; // day of this winter, 1 to 91
+const winterN=(d=S.day)=>Math.floor((d-1)/WINTER)+1;
+function dateOf(d=S.day){let n=wDay(d)-1;for(const [m,a,b] of MONTHS){const len=b-a+1;if(n<len)return `${m} ${a+n}`;n-=len}return 'Mar 15'}
+const SEASON_EDGE=[21.5,64.5],SEASON_BLEND=4;
+function season(d=S.day){const w=wDay(d),a=clamp((w-SEASON_EDGE[0])/SEASON_BLEND+.5,0,1),b=clamp((w-SEASON_EDGE[1])/SEASON_BLEND+.5,0,1);return {first:1-a,mid:a-b,late:b}}
+function seasonId(d=S.day){const s=season(d);return s.first>=s.mid&&s.first>=s.late?'first':s.mid>=s.late?'mid':'late'}
+const SEASON_NAME={first:'First ice',mid:'Mid-winter',late:'Late ice'};
+const DEEPSP={laker:1,whitefish:1,cisco:1},CURRENT_SP={walleye:1,pike:1,perch:1};
+const shallowK=(id,ft)=>DEEPSP[id]?clamp((50-ft)/20,0,1):clamp((20-ft)/8,0,1);
+const hasCurrent=info=>!!info.current||/^(river|narrows|neck)$/.test(info.type);
+// how much a species likes a spot this time of winter (1 = the old, season-free numbers)
+function seasonSp(id,info){const s=season(),k=shallowK(id,info.ft);
+ const fi=1+.35*k-.05*(1-k),mw=(1-.3*k+.05*(1-k))*(id==='burbot'?1.35:1),li=(1+.3*k-.1*(1-k))*(CURRENT_SP[id]&&hasCurrent(info)?1.25:1);
+ return s.first*fi+s.mid*mw+s.late*li}
+// the same for the whole spot: its fish, weighted by how many of each live there
+function seasonLife(info){let s=0,t=0;for(const id in info.sp){t+=info.sp[id];s+=info.sp[id]*seasonSp(id,info)}return t?s/t:1}
+const SEASON_COLD=d=>{const s=season(d);return s.first*1+s.mid*1.2+s.late*.75};
+const WX={steady:{name:'Steady',bite:1,commit:1,cold:1,snow:30,wind:3,gray:.2},
+ falling:{name:'Falling barometer',bite:1.3,commit:1.08,cold:1,snow:60,wind:6,gray:.5},
+ storm:{name:'Snowstorm',bite:1.1,commit:1,cold:1.5,snow:140,wind:30,gray:.75},
+ front:{name:'Cold front',bite:.6,commit:.85,cold:1.3,snow:4,wind:9,gray:0},
+ after:{name:'Clearing',bite:.8,commit:.93,cold:1.15,snow:10,wind:3,gray:0}};
+let WXC=null;
+function wxKind(d=S.day){const seed=S.wxSeed||1;if(!WXC||WXC.seed!==seed)WXC={seed,a:[null]};const a=WXC.a;
+ while(a.length<=d){const k=a.length,n=2+(hash(seed*.0137+k*.731,k*.173+.29)*4|0); // 2 to 5 steady days, then a front
+  for(let i=0;i<n;i++)a.push('steady');a.push('falling');if(hash(seed*.0191+k*.53,.77)<.5)a.push('storm');a.push('front','after')}
+ return a[d]}
+const wxId=(d=S.day)=>DEV&&S.dev&&S.dev.wx&&d===S.day?S.dev.wx:wxKind(d);
+const wx=(d=S.day)=>WX[wxId(d)];
+const coldMul=()=>SEASON_COLD()*wx().cold;
+const envLife=info=>seasonLife(info)*wx().bite*hotK(info); // how many fish are moving at a spot: season and weather
+const SEASON_SAY={first:'First ice. Fish are up shallow in the weeds and feeding hard.',mid:'Mid-winter. The weeds have died back and most fish have slid out to deeper water. Burbot are spawning.',late:'Late ice. Fish are back in the shallows, and walleye are stacking up near current.'};
+const WX_SAY={steady:'Steady weather. A normal bite.',falling:'The barometer\'s falling ahead of a front. Fish feed before a storm, so get out there.',storm:'A snowstorm is blowing through. The fish don\'t mind, but you\'ll get cold fast without a shelter.',
+ front:'A cold front came through overnight. Bluebird sky and bitter cold, and the fish have lockjaw. Slow down and be patient.',after:'Still clear after the front. The bite is coming back, slowly.'};
+const WX_SOON={steady:'steady weather',falling:'the barometer falling, a good bite',storm:'a snowstorm',front:'a cold front, a tough bite',after:'clearing skies after the front'};
+function forecastLine(d){return `Tomorrow (${dateOf(d)}): ${WX_SOON[wxId(d)]}.${seasonId(d)!==seasonId(d-1)?` ${SEASON_NAME[seasonId(d)]} is coming on.`:''}`}
 
 /* ================= static art ================= */
 const SKYC={dawn:['#141f44','#1c2d5c','#283f78','#3f5895','#646aa8','#9876aa','#cc859c','#ec9f8c','#f7c597'],day:['#3a78c8','#4684d0','#5492d8','#64a0de','#78aee4','#8cbcea','#a4caee','#bcd8f2','#d4e5f5'],dusk:['#0f1a3c','#1a2756','#2a3672','#4a4486','#7e558c','#b4637e','#d87862','#ec9452','#f4b25a'],night:['#04071a','#060a22','#080e2a','#0b1333','#0f193d','#142148','#1a2a54','#213460']};
@@ -732,8 +787,8 @@ const tipPlace=t=>{const n=tipPin(t).name;return n==='Loon Island'?n:'the '+n.re
 // how good every marked spot is for every fish, with every bait in reach, at that time of day
 function tipTable(w){const t0=S.time,all={},best={};S.time=TIP_AT[w];
  try{const bs=BAITS.filter(b=>rank()>=b.rank&&(b.daily?dayBait(b.id):S.baits.includes(b.id))||rank()>=b.rank&&S.coins>=b.price);
-  for(const p of LK().pins){const info=locInfo(p.x,p.y),ws=Object.entries(info.sp).map(([id,n])=>[id,spW(id,n)*act(SPI[id])]),sum=ws.reduce((a,x)=>a+x[1],0);
-   for(const b of bs){const rs=ws.map(([id,n])=>[id,info.life*nightLife(info)*n/sum*clamp((b.aff[id]||0)*1.1*Math.sqrt(act(SPI[id])),0,.92)*(SPI[id].picky||1)]),tot=rs.reduce((a,x)=>a+x[1],0);
+  for(const p of LK().pins){const info=locInfo(p.x,p.y),ws=Object.entries(info.sp).map(([id,n])=>[id,spW(id,n)*act(SPI[id])*seasonSp(id,info)]),sum=ws.reduce((a,x)=>a+x[1],0);
+   for(const b of bs){const rs=ws.map(([id,n])=>[id,info.life*seasonLife(info)*nightLife(info)*n/sum*clamp((b.aff[id]||0)*1.1*Math.sqrt(act(SPI[id])),0,.92)*(SPI[id].picky||1)]),tot=rs.reduce((a,x)=>a+x[1],0);
     for(const [id,r] of rs){const v=r+.2*tot,q=all[id]=all[id]||{};if(!q[p.id]||v>q[p.id].v)q[p.id]={id,pin:p.id,bait:b.id,r,v}}}}}
  finally{S.time=t0}
  // spots that are nearly as good as the best one take turns
@@ -753,15 +808,83 @@ function tipFor(w){const c=S.daily._tips||(S.daily._tips={}),k=S.lake+w;if(c[k])
  const wt=t=>t.r/top*(S.log[t.id]?1:2.5);let r=u*L.reduce((a,t)=>a+wt(t),0);
  for(const t of L){r-=wt(t);if(r<=0)return keep(t)}return keep(L[L.length-1])}
 function tipBox(){if(!S.tips)return '';const w=tipWin(),ws=[w];if(w<2||w===2&&S.lantern)ws.push(w+1);
- return `<div class="tips"><h3>Word at the bait shop</h3>${ws.map((x,i)=>{const t=tipFor(x),p=tipPin(t),pr=S.press[locInfo(p.x,p.y).key],tired=pr&&clamp(1-(pr.h*.09+pr.s*.035),.15,1)<.5;
+ return `<div class="tips"><h3>${dateOf()} · ${SEASON_NAME[seasonId()]} · ${wx().name}</h3><p class="sm wxsay">${SEASON_SAY[seasonId()]} ${WX_SAY[wxId()]} ${forecastLine(S.day+1)}</p><h3>Word at the bait shop</h3>${ws.map((x,i)=>{const t=tipFor(x),p=tipPin(t),pr=S.press[locInfo(p.x,p.y).key],tired=pr&&clamp(1-(pr.h*.09+pr.s*.035),.15,1)<.5;
   return `<div class="tip"><canvas data-fish="${t.id}"></canvas><div><b>${tipFish(t)}</b> at ${esc(tipPlace(t))}<p>${i?TIP_LATER[x]:TIP_NOW[x]}, on ${TIP_BAIT[t.bait]}. ${!i&&tired?'That hole is about fished out, so drill a little way off.':TIP_HOW[t.id]||''}</p></div></div>`}).join('')}</div>`}
 function tipPaint(){document.querySelectorAll('.tip canvas').forEach(c=>{const s=fishSprite(SPI[c.dataset.fish],SPI[c.dataset.fish].len*.5|0);c.width=36;c.height=Math.max(12,s.height);c.getContext('2d').drawImage(s,(36-s.width)/2|0,(c.height-s.height)/2|0)})}
 // a long quiet stretch: one nudge per spot and time of day
 function slowNudge(){const w=tipWin(),d=S.daily._slow||(S.daily._slow={}),k=w+spot().type;if(!S.tips||d[k])return;d[k]=1;
+ if(!(S.daily._talk&&S.daily._talk.told[S.lake+w])){if(pressure()<.6)toast('This hole is about fished out. Drill a fresh one nearby.',1,3200);else if(!d._ask){d._ask=1;toast('Slow? The bait shop owner might know what\'s biting.',1,3600)}return}
  const t=tipFor(w),p=tipPin(t),there=locInfo(p.x,p.y).type===spot().type,f=tipFish(t);
  if(!there)toast(`Slow here? ${f} ${t.id==='musky'?'have been seen':'are biting'} at ${tipPlace(t)}. Bring ${TIP_BAIT[t.bait]}.`,1,4200);
  else if(S.bait!==t.bait&&(bait().aff[t.id]||0)<(find(BAITS,t.bait).aff[t.id]||0))toast(`Slow? Word is the ${f.toLowerCase()} here want ${TIP_BAIT[t.bait]}.`,1,4200);
  else if(pressure()<.6)toast('This hole is about fished out. Drill a fresh one nearby.',1,3200)}
+
+/* ================= talking to the bait shop owner (2026-12-29) =================
+   Devin: tips shouldn't just show. Tap the owner and you talk: pick what to say from a short list, one line at a time.
+   He only gives real tips to someone who says hello first, every visit. Saying hello, small talk, asking about the weather and
+   buying something each make him friendlier for the rest of the day (S.daily._talk.rap, 1 point each, up to 4). At 1 he only names
+   a fish; at 2 he tells you what's biting now and where; at 3 he adds what bites later and you can ask for a spot; at 4 he marks a
+   hot spot on your map: a point near his tip spot that bites 50% better, for today only (S.daily._talk.spot). What he's told you today (S.daily._talk.told) shows on the lake map and drives the slow-bite
+   nudge, so nothing else gives the tips away for free. Buying anything gets a tip about that item in his speech bubble. */
+const HOT_K=1.5,HOT_R=3;
+const talkDay=()=>S.daily._talk||(S.daily._talk={rap:0,did:{},told:{}});
+function rapUp(k){const t=talkDay();if(!t.did[k]){t.did[k]=1;t.rap=Math.min(4,t.rap+1)}}
+const hotSpot=()=>{const h=(S.daily._talk||{}).spot;return h&&h.lake===S.lake?h:null};
+const hotK=info=>{const h=hotSpot();return h&&info&&Math.hypot(info.x-h.x,info.y-h.y)<=HOT_R?HOT_K:1};
+// a point a short walk from his tip spot, on the same kind of bottom, picked fresh each day
+function pickHot(t){const p=tipPin(t),ty=locInfo(p.x,p.y).type,u=hash(S.day*5.3+p.x,p.y*1.7+.41);
+ for(let r=4;r<=8;r++)for(let i=0;i<12;i++){const a=(u+i/12)*6.2832,x=Math.round(p.x+Math.cos(a)*r),y=Math.round(p.y+Math.sin(a)*r),q=locInfo(x,y);
+  if(q&&q.type===ty)return {lake:S.lake,x,y,id:t.id,pin:t.pin}}
+ return {lake:S.lake,x:p.x,y:p.y,id:t.id,pin:t.pin}}
+const HELLO=()=>S.time<720?'Morning!':S.time<1020?'Afternoon!':'Evening!';
+const SMALL={first:'Doing great. The ice is finally safe, and everybody\'s out chasing first-ice fish.',mid:'Can\'t complain. It got so cold last night the minnow tank skinned over.',late:'Good. The ice is getting soft along shore, so watch the cracks out there.'};
+const SMALL_WX={falling:'Good, and my knee says a storm\'s coming. That means fish.',storm:'Busy. Everybody comes in here to get out of the snow.',front:'Cold enough to crack your teeth. That front came through like a freight train.',after:'Better now that the wind quit.'};
+const SMALL2=['My wife says I talk about walleye too much. I say there\'s no such thing.','Sold a guy a rattle spoon this morning. He\'ll be back for a second one.','Coffee\'s on, if you want some.','Somebody pulled a toilet seat out of the river mouth last week. True story.','I\'ve run this shop thirty winters. Still learning.'];
+const tipLine=(w,t)=>`${tipFish(t)} at ${tipPlace(t)}, ${TIP_NOW[w]}, on ${TIP_BAIT[t.bait]}. ${TIP_HOW[t.id]||''}`;
+const tipLater=(w,t)=>`${tipFish(t).toLowerCase()} at ${tipPlace(t)} ${TIP_LATER[w]}, on ${TIP_BAIT[t.bait]}.`;
+let TALK=null; // this visit: what's been said, and whether you said hello
+function talkOpts(){const v=TALK,t=talkDay(),o=[];
+ if(!v.hi)o.push(['hi',HELLO()]);if(!v.how)o.push(['how','How are you doing?']);if(!v.wx)o.push(['wx','How\'s the weather looking?']);
+ if(!v.bite)o.push(['bite','What\'s biting?']);else if(S.tips&&t.rap>=3&&!v.spot)o.push(['spot','Any spot you\'d mark on my map?']);
+ o.push(['bye','Thanks. See you.']);return o}
+function talk(k){const v=TALK||(TALK={hi:0,log:[]}),t=talkDay(),say=(who,txt)=>v.log.push([who,txt]),w=tipWin();
+ const opt=talkOpts().find(o=>o[0]===k);if(!opt)return;
+ if(k==='bye'){TALK=null;shopTab='bait';shopSel=null;shopSay=v.hi?'Good luck out there. Shut the door behind you!':'';shop();return}
+ say('you',opt[1]);
+ if(k==='hi'){const back=t.did.hi;v.hi=1;rapUp('hi');say('him',back?`Back again? ${wx().name==='Snowstorm'?'Stamp the snow off.':'What can I do for you?'}`:`${HELLO()} Come in, shut the door, you\'re letting the cold out.`)}
+ else if(!v.hi){say('him',k==='bite'?'Fish are biting. Somewhere out there.':'Mm-hm.');say('note','He goes back to his crossword. Maybe say hello first.')}
+ else if(k==='how'){v.how=1;rapUp('how');say('him',(wxId()!=='steady'?SMALL_WX[wxId()]:SMALL[seasonId()])+' '+SMALL2[hash(S.day*1.3,2.7)*SMALL2.length|0])}
+ else if(k==='wx'){v.wx=1;rapUp('wx');say('him',`${WX_SAY[wxId()]} ${SEASON_SAY[seasonId()]} ${forecastLine(S.day+1)}`)}
+ else if(k==='bite'){v.bite=S.tips&&t.rap<2?0:1; // a brush-off doesn't use up the question: chat, then ask again
+  if(!S.tips)say('him','You told me you\'d rather figure it out yourself. Good for you.');
+  else if(t.rap<2)say('him',`${tipFish(tipFor(w))}, I hear. Couldn\'t tell you where.`),say('note','He\'s not much of a talker yet. Chat a little first.');
+  else{const a=tipFor(w);t.told[S.lake+w]=1;let txt=tipLine(w,a);
+   const nx=w<2||w===2&&S.lantern?w+1:-1;if(t.rap>=3&&nx>=0){t.told[S.lake+nx]=1;txt+=` And ${tipLater(nx,tipFor(nx))}`}
+   say('him',txt);if(t.rap<3)say('note','He might say more once you\'ve chatted a bit.')}}
+ else if(k==='spot'){v.spot=1;const h=hotSpot();
+  if(h)say('him',`Already marked it for you, by ${tipPlace({pin:h.pin})}. Drill right on it.`);
+  else if(t.rap<4)say('him','Maybe. We only just got talking today.'),say('note',t.did.buy?'Talk a little more and he might open up.':'Talk a little more, or buy something, and he might open up.');
+  else{const a=tipFor(w);t.spot=pickHot(a);t.told[S.lake+w]=1;MAPC=null;
+   say('him',`Alright. Keep this to yourself.`);say('note',`He ${S.gps?'drops a pin on your GPS':'marks an X on your map'} near ${tipPlace(a)}: a hot spot for today only. Drill right on it.`)}}
+ save();shop()}
+function talkBox(){const v=TALK;return `<div class="talk">${v.log.slice(-6).map(([who,txt])=>who==='note'?`<p class="tnote">${esc(txt)}</p>`:`<p class="tl-${who}"><b>${who==='you'?'You':'Owner'}</b>${esc(txt)}</p>`).join('')}</div><div class="tch">${talkOpts().map(([k,n])=>`<button data-talk="${k}">${esc(n)}</button>`).join('')}</div>`}
+// what he told you today, for the lake map: only what you actually heard
+function toldBox(){const t=S.daily._talk;if(!S.tips||!t)return '';const ws=[0,1,2,3].filter(w=>t.told[S.lake+w]),h=hotSpot();if(!ws.length&&!h)return '';
+ return `<div class="tips"><h3>What the bait shop owner told you</h3>${ws.map(w=>{const a=tipFor(w);return `<div class="tip"><canvas data-fish="${a.id}"></canvas><div><b>${tipFish(a)}</b> at ${esc(tipPlace(a))}<p>${w===tipWin()?TIP_NOW[w]:TIP_LATER[w]||TIP_NOW[w]}, on ${TIP_BAIT[a.bait]}.</p></div></div>`}).join('')}${h?`<p class="sm">The Hot spot pin is his spot, and it's good for today only.</p>`:''}</div>`}
+// a tip from the owner about whatever you just bought
+const BUY_TIP={wax:'Wax worms are sunfish candy. Fish them in the weeds or by the dock around midday.',spikes:'Spikes wiggle, and perch and crappie can\'t leave them alone. Keep it near the bottom for perch.',
+ minnow:'These only keep for today. Walleye and crappie love them, and one goes on your tip-up too.',sucker:'Suckers are pike and musky food. Little fish can\'t fit them in their mouths. Put one under your tip-up by the weed edge.',
+ tung:'Tungsten drops fast and calls fish in. Jig it, then hold still. Most fish eat on the pause.',glow:'It shines at dawn, at dusk, after dark and deep down. In the noon sun it\'s just a jig.',
+ rattle:'The rattle pulls perch, walleye and pike in from a long way off, but it scares sunfish.',tube:'Lake trout chase a white tube a long way. Lift it up and make them follow.',
+ ul:'The ultralight shows the light bites, and you get more time to set the hook.',med:'Built for walleye and pike, and it reels faster. Let go of the reel when a big one runs.',heavy:'That\'ll haul a laker up from 100 feet. Still let it run, or the line pops.',
+ m4:'4 pound takes more strain than 2. Still ease off when a fish runs.',f6:'Fluorocarbon is strong and nearly invisible. Good for walleye and bigger fish.',
+ ldr:'Tie it on for pike and musky. Take it off for everything else; they can see it.',tip:'Buy minnows, then set it from your lake map, close to your hole. When the flag pops, run.',
+ elec1:'Watch the dial. A mark rising off the bottom is a fish coming in, and a burst of bubbles is the bite.',elec2:'Live sonar shows how big each fish is. Let the little ones go by and work the big marks.',
+ wind:'It blocks the wind, so you\'ll last about 3 hours before you have to warm up.',flip:'With the heater going you can fish all day, even on a bluebird cold-front day.',
+ lantern:'At sundown, light it and stay out until 10. Walleye and crappie keep feeding after dark.',atv:'It runs on Island Reach and Big Muskeg. Big lakes, long walks: ride it.',gps:'Depth lines on every lake, and waypoints so you can find a hot hole again.'};
+let shopSay='';
+function bought(id){rapUp('buy');shopSay=BUY_TIP[id]||'';shopSayBub=!!shopSay}
+let shopSayBub=false;
 
 /* ================= audio ================= */
 let ac=null,mute=false;
@@ -806,7 +929,7 @@ function viewTick(dt){
 const fishX=()=>vX+(F&&F.mode==='warn'&&!F.fin?Math.sin(T*38)*1.3:0);
 let fish=[],spawnT=2,biter=null,biteStage='',biteT=0,F=null,tickT=0,holding=false,drill=null,TU=null;
 const MOTE=Array.from({length:26},()=>({x:rnd(0,W),y:rnd(WT,H),v:rnd(1,3)}));
-const SNOW=Array.from({length:70},()=>({x:rnd(0,W),y:rnd(0,ICE),v:rnd(8,20),s:Math.random()<.2?2:1}));
+const SNOW=Array.from({length:140},()=>({x:rnd(0,W),y:rnd(0,ICE),v:rnd(8,20),s:Math.random()<.2?2:1}));
 const view=()=>S.tier===0?'murk':S.tier===1?'flasher':S.view;
 
 /* How busy the fishing is (2026-12-15, Devin: "you can catch too many fish"). 1 = the old pace; lower = fewer fish swim through and
@@ -814,7 +937,7 @@ const view=()=>S.tier===0?'murk':S.tier===1?'flasher':S.view;
    rolls, so the big ones still turn up about as often per hour as before. */
 let BITE_PACE=.45,RARE=1.4;
 const spW=(id,w)=>w*(id==='musky'?RARE:1);
-function pickSp(){const sp=spot(),ws=Object.entries(sp.sp).map(([id,w])=>[SPI[id],spW(id,w)*act(SPI[id])]);let r=Math.random()*ws.reduce((a,x)=>a+x[1],0);for(const [s,w] of ws){r-=w;if(r<=0)return s}return ws[0][0]}
+function pickSp(){const sp=spot(),ws=Object.entries(sp.sp).map(([id,w])=>[SPI[id],spW(id,w)*act(SPI[id])*seasonSp(id,sp)]);let r=Math.random()*ws.reduce((a,x)=>a+x[1],0);for(const [s,w] of ws){r-=w;if(r<=0)return s}return ws[0][0]}
 /* A fish's weight: most come between the species' minimum and the spot's normal cap (skewed small).
    A few spots also roll for a rare trophy above the cap (info.trophy, per species): more likely with big bait,
    and for walleye at dawn and dusk. The 28-inch walleye is a key to the next lake, so it has to be hunted, not stumbled on. */
@@ -858,7 +981,7 @@ function startBite(f){biter=f;quietT=0;f.state='bite';f.t=0;
  const nib=f.sp.long||f.sp.id==='laker'?.1:.2;f.pecks=0;
  if(Math.random()<nib){biteStage='nibble';biteT=rnd(.4,.8);bubbles(f,1);sfx.nib()}else{biteStage='bite';biteT=winFor(f);bubbles(f,3);sfx.bite()}}
 // a fish that's checked the bait over decides whether to commit (same odds the old bite roll used)
-const commits=f=>Math.random()<(f.sp.picky||1)*clamp(aff(f)*1.1*lureTime()*Math.sqrt(act(f.sp))*Math.sqrt(pressure())*(devOn('fast')?3:1),.2,.92);
+const commits=f=>Math.random()<(f.sp.picky||1)*clamp(aff(f)*1.1*lureTime()*Math.sqrt(act(f.sp))*Math.sqrt(pressure())*wx().commit*(devOn('fast')?3:1),.2,.92);
 const diffFor=f=>clamp(Math.log2(f.w*2)/5.5+f.sp.fight,0,1);
 const winFor=f=>(.95-diffFor(f)*.3)*rod().win;
 function releaseBiter(leave){const f=biter;biter=null;biteStage='';if(!f)return;if(leave)f.state='leave';else{f.state=homeState(f);f.t=f.dur*.5}}
@@ -892,9 +1015,9 @@ let HL_REEL=1.3; // how fast you gain line hand over hand (cane pole = 1). Tuned
 const TU_BIAS={bluegill:.2,pumpkin:.2,perch:.5,crappie:.5,walleye:2,pike:3,musky:3,laker:1.2,whitefish:.7,cisco:.1,burbot:3,smallmouth:.5,largemouth:.9}; // a minnow under a flag is big-fish food
 const runMin=(a,b)=>Math.max(1,Math.round(Math.hypot(a.x-b.x,a.y-b.y)*.25));
 const reelNow=()=>F&&F.hl?HL_REEL:rod().reel,snapNow=()=>F&&F.hl?.97:line().snap,winNow=()=>F&&F.hl?1.15:rod().win;
-const tuWeight=(info,id)=>spW(id,info.sp[id])*act(SPI[id])*(find(BAITS,(S.tu&&S.tu.bait)||'minnow').aff[id]||0)*(TU_BIAS[id]||1)*(S.useLeader&&!SPI[id].teeth?.6:1)*btMul(id);
+const tuWeight=(info,id)=>spW(id,info.sp[id])*act(SPI[id])*seasonSp(id,info)*(find(BAITS,(S.tu&&S.tu.bait)||'minnow').aff[id]||0)*(TU_BIAS[id]||1)*(S.useLeader&&!SPI[id].teeth?.6:1)*btMul(id);
 const TU_PACE=.5; // 2026-12-26: half the flags it used to have, so jigging stays the main way to catch fish (Devin)
-function tuRate(info){let s=0,t=0;for(const id in info.sp){t+=info.sp[id];s+=tuWeight(info,id)}return .03*TU_PACE/RARE*info.life*clamp(t?s/t:0,phase().night?.04:.2,1.5)} // flags per game minute
+function tuRate(info){let s=0,t=0;for(const id in info.sp){t+=info.sp[id];s+=tuWeight(info,id)}return .03*TU_PACE/RARE*info.life*wx().bite*hotK(info)*clamp(t?s/t:0,phase().night?.04:.2,1.5)} // flags per game minute
 function tuTick(min){const tu=S.tu;if(!tu||min<=0)return;
  if(tu.flag!=null){ // flag is up: the fish only holds the minnow so long
   if(!TU&&!(F&&F.hl)&&S.time>tu.flag+tu.hold){tu.flag=null;tu.fish=null;save();if(mode==='wait'||mode==='fight')toast('Your flag went slack. It dropped the minnow.')}return}
@@ -1075,13 +1198,13 @@ function btDraw(g){const cv=$('btv');if(!cv)return;BQ=cv.getContext('2d');BQ.set
 /* ================= update ================= */
 function update(dt){
  T+=dt;taps=taps.filter(t=>T-t<1);lift=Math.max(0,lift-dt*4);
- for(const s of SNOW){s.y+=s.v*dt;s.x+=Math.sin(T*.6+s.v)*4*dt-3*dt;if(s.y>ICE){s.y=-2;s.x=rnd(0,W+20)}if(s.x<-2)s.x=W+1}
+ {const wd=wx().wind;for(const s of SNOW){s.y+=s.v*dt*(wd>20?1.4:1);s.x+=Math.sin(T*.6+s.v)*4*dt-wd*dt;if(s.y>ICE){s.y=-2;s.x=rnd(0,W+20)}if(s.x<-2)s.x=W+1}}
  const cur=spot().current?12:0; // current: the bits in the water drift sideways
  for(const m of MOTE){m.y+=m.v*dt*.4;m.x+=Math.sin(T+m.v)*dt*2+cur*dt*(.6+m.v*.3);if(m.y>H){m.y=WT;m.x=rnd(0,W)}if(m.x>W+1)m.x=-1}
  for(const c of CHIPS){c.x+=c.vx*dt;c.y+=c.vy*dt;c.vy+=120*dt;c.t-=dt}for(let i=CHIPS.length-1;i>=0;i--)if(CHIPS[i].t<=0)CHIPS.splice(i,1);
  if(mode==='drill')return;
  // clock + cold
- tickTime(dt);S.cold=devOn('nocold')?0:clamp(S.cold+dt/60*shelter().cold,0,1);
+ tickTime(dt);S.cold=devOn('nocold')?0:clamp(S.cold+dt/60*shelter().cold*coldMul(),0,1);
  if(mode==='wait'&&!biter){if(S.time>=dayEnd()){if(S.lantern&&S.time<LATE-15)duskCard();else endDay();return}if(S.cold>=1){warmUp();return}}
  if(mode==='wait'){
   if(pressT>=0&&!lifting&&T-pressT>=.18&&!biter){lifting=true;liftFrom=liftD;dropping=false}
@@ -1091,7 +1214,7 @@ function update(dt){
   hop*=Math.exp(-dt*6);if(hop<.0005)hop=0;
   lureD=LB-liftD-hop;
   if(!lifting&&!dropping&&pressT<0&&hop<.2*FT)stillT+=dt;else stillT=0;
-  const pm=pressure(),sp=spot();spawnT-=dt*BITE_PACE*(1+taps.length*.3)*pm*sp.life*nightLife(sp)*(devOn('fast')?3:1);if(spawnT<=0){if(fish.length<4)spawn();spawnT=rnd(3,8)}
+  const pm=pressure(),sp=spot();spawnT-=dt*BITE_PACE*(1+taps.length*.3)*pm*sp.life*envLife(sp)*nightLife(sp)*(devOn('fast')?3:1);if(spawnT<=0){if(fish.length<4)spawn();spawnT=rnd(3,8)}
   // a roaming school of perch sometimes cruises across open flats
   if(sp.school&&fish.length<2&&Math.random()<dt*.006){const side=Math.random()<.5?-1:1;for(let i=0;i<4;i++){const f={sp:SPI.perch,w:rnd(.25,.9),x:side*(1.2+i*.07),d:rnd(.78,.94),vx:-side*.11,state:'roam',t:0,ph:rnd(0,6),face:-side,dur:0};fish.push(f)}}
   quietT+=dt;if(quietT>80&&!biter)slowNudge();
@@ -1266,11 +1389,12 @@ function duskCard(){openM('',`<div class="card"><h2>The sun's down</h2><canvas i
  for(let y=0;y<50;y++)for(let x=20;x<100;x++){const d=Math.hypot(x-60,(y-30)*1.3);if(bay(x,y)<(34-d)/34){c.fillStyle='rgba(255,190,90,.4)';c.fillRect(x,y,1,1)}}lantern(c,60,40,1);
  $('bK').onclick=()=>{S.lit=S.day;save();closeM();toast('The lantern\'s lit. Fish until 10 PM.')};$('bN').onclick=()=>{$('modal').hidden=true;endDay()}}
 function endDay(){mode='pause';const d=S.daily,late=lit();
- openM('',`<div class="card"><h2>Day ${S.day} is over</h2><p>${late?`It's 10 PM on ${LK().name}. You turn down the lantern.`:`The sun's down on ${LK().name}.`}</p><p class="wt">${d._n||0} fish</p><p>+${d._c||0}<i class="cn"></i> · +${Math.round(d._x||0)} XP</p>${find(BAITS,S.bait).daily?'<p class="sm">Your minnows won\'t keep overnight.</p>':''}${S.tu?'<p class="sm">You pull your tip-up for the night.</p>':''}<button id="bK">Sleep until dawn</button></div>`,true);
+ openM('',`<div class="card"><h2>Day ${S.day} is over</h2><p>${late?`It's 10 PM on ${LK().name}. You turn down the lantern.`:`The sun's down on ${LK().name}.`}</p><p class="wt">${d._n||0} fish</p><p>+${d._c||0}<i class="cn"></i> · +${Math.round(d._x||0)} XP</p>${find(BAITS,S.bait).daily?'<p class="sm">Your minnows won\'t keep overnight.</p>':''}${S.tu?'<p class="sm">You pull your tip-up for the night.</p>':''}<p class="sm">${forecastLine(S.day+1)}</p><button id="bK">Sleep until dawn</button></div>`,true);
  $('bK').onclick=()=>{wNight();S.tu=null;TU=null;S.day++;S.time=360;S.cold=0;S.daily={};for(const pr of [S.press,...Object.values(S.away).map(a=>a.press||{})])for(const p of Object.values(pr)){p.s=0;p.h=Math.max(0,p.h-4)}if(find(BAITS,S.bait).daily)S.bait='wax';fish=[];save();
-  playScene('night',{title:'Overnight',from:late?LATE:DARK,to:1800,dur:5.5,dark:late,btn:`Start day ${S.day}`,foot:S.tips?`Word at the bait shop: ${tipFish(tipFor(0)).toLowerCase()} at ${esc(tipPlace(tipFor(0)))} this morning, on ${TIP_BAIT[tipFor(0).bait]}.`:'',
-   lines:[[0,late?`A quiet night on ${LK().name}.`:`Dusk settles over ${LK().name}.`],[.2,'Lights out in the ice house.'],[.45,'The ice booms in the cold.'],[.62,'Stars over the lake...'],[.84,`First light. Day ${S.day}.`]],
-   done:()=>{closeM();toast(`Day ${S.day}. Dawn bite is on!`)}})}}
+  const newW=wDay()===1;playScene('night',{title:newW?'A new winter':'Overnight',from:late?LATE:DARK,to:1800,dur:5.5,dark:late,btn:`Start day ${S.day}`,foot:`${dateOf()} · ${SEASON_NAME[seasonId()]} · ${wx().name}.`+(S.tips?' Stop in at the bait shop and ask what\'s biting.':''),
+   lines:[[0,late?`A quiet night on ${LK().name}.`:`Dusk settles over ${LK().name}.`],[.2,'Lights out in the ice house.'],[.45,'The ice booms in the cold.'],[.62,newW?'The ice goes out. Months later, it comes back.':'Stars over the lake...'],[.84,newW?`First ice again. Day ${S.day}.`:`First light. Day ${S.day}.`]],
+   done:()=>{closeM();toast(`Day ${S.day}, ${dateOf()}. ${MORNING[wxId()]}`)}})}}
+const MORNING={steady:'Dawn bite is on!',falling:'Gray and still. The fish should be biting.',storm:'Snow is blowing sideways out there.',front:'Bluebird sky, and bitter. A tough bite today.',after:'Still clear. The bite should come back.'};
 
 /* In-between scenes: a few seconds of pixel art with the clock running, so warming up and sleeping feel like time
    passing instead of an instant jump. The game state has already moved on; the scene only shows it. */
@@ -1350,6 +1474,7 @@ function drawSky(){const p=phase();g.drawImage(SKY.day,0,0);
  if(p.dawn>0){g.globalAlpha=p.dawn;g.drawImage(SKY.dawn,0,0)}if(p.dusk+p.night>0){g.globalAlpha=Math.min(1,p.dusk+p.night);g.drawImage(SKY.dusk,0,0)}
  if(p.night>0){g.globalAlpha=p.night;g.drawImage(SKY.night,0,0);g.globalAlpha=1; // the moon climbs out of the east through the evening
   const q=clamp((hr()-18.2)/4,0,1),mx=14+q*34,my=118-Math.sin(q*1.4)*92;if(hr()>18.2)for(let y=-6;y<=6;y++)for(let x=-6;x<=6;x++)if(Math.hypot(x,y)<6.2&&Math.hypot(x-3,y+2)>4.6&&my+y<HZ)P(mx+x,my+y,1,1,'#f4ecd0')}g.globalAlpha=1;
+ {const gy=wx().gray*(1-p.night*.8);if(gy>0){g.globalAlpha=gy;g.fillStyle='#8e98a8';g.fillRect(0,0,W,HZ);g.globalAlpha=1}if(gy>.4)return} // overcast: the weather grays the sky and hides the sun
  const t=clamp((hr()-6)/12,0,1),sx=20+t*140,sy=124-Math.sin(Math.PI*t)*92+p.night*40,core=p.day>.5?'#fffbe8':'#fff0c8',glow=p.day>.5?'#fff4c0':'#ffd8a0';
  for(let y=-12;y<=12;y++)for(let x=-12;x<=12;x++){const d=Math.hypot(x,y),X=(sx+x)|0,Y=(sy+y)|0;if(Y>=HZ)continue;if(d<7)P(X,Y,1,1,core);else if(d<12&&bay(X,Y)<(12-d)/6)P(X,Y,1,1,glow)}}
 // the line leans across the hole toward the fish, and never leaves it
@@ -1610,7 +1735,7 @@ function draw(){
  const v=curView();if(v==='murk')drawMurk();else if(v==='flasher')drawFlasher();else drawSonar();
  drawGear();g.drawImage(MANC,MX,MY+((mode==='fight'&&(T*6|0)%2)?1:0));drawGearFront();
  if(mode==='drill')drawAuger();else if(TU)drawTipup();else if(F&&F.hl)drawHandline();else drawRod();
- const roof=shelterUp();for(const s of SNOW)if(!roof||s.x<80||s.x>=158||s.y<100)P(s.x,s.y,s.s,s.s,'#ffffff'); // no snow inside the shelter
+ const roof=shelterUp(),nS=wx().snow;for(let i=0;i<nS;i++){const s=SNOW[i];if(!roof||s.x<80||s.x>=158||s.y<100)P(s.x,s.y,s.s,s.s,'#ffffff')} // no snow inside the shelter; how much falls is the weather
  const p=phase(),dark=(clamp(hr()-17,0,1)*.35+p.dusk*.12+p.dawn*.08)*(1-p.night);
  if(dark>0){g.fillStyle=`rgba(20,16,50,${dark})`;g.fillRect(0,0,W,v==='murk'?H:WT)}
  if(p.night>0){g.globalAlpha=p.night;g.drawImage(NDARK,0,0);if(v==='murk'){g.fillStyle='rgba(4,6,24,.45)';g.fillRect(0,WT,W,H-WT)}g.globalAlpha=1;lantern(g,LX,LY,Math.sin(T*9)+Math.sin(T*23)*.5+.6)}
@@ -1759,17 +1884,19 @@ function shopItems(tab){const it=(id,icon,name,desc,s)=>Object.assign({id:String
 function shop(){
  const tip=shopTab==='tip',items=tip?[]:shopItems(shopTab),sel=items.find(x=>x.id===String(shopSel)),sec=SHOP_SECS.find(s=>s[0]===shopTab),
   hi=S.time<720?'Morning':S.time<1020?'Afternoon':'Evening',
-  say=sel?`${sel.desc} ${sel.say}`:tip?(S.tips?`${hi}! Here's what's biting.`:`${hi}! Turn on bait shop tips in Journal, Settings, and I'll tell you what's biting.`):SHOP_INTRO[shopTab];
+  say=shopSay||(sel?`${sel.desc} ${sel.say}`:tip?'':SHOP_INTRO[shopTab]),bub=shopSayBub&&!!shopSay;shopSay='';shopSayBub=false;
+ if(tip&&!TALK)TALK={hi:0,log:[['him',S.daily._talk&&S.daily._talk.did.hi?'Oh, hey. Need something?':'The owner looks up from his crossword.']]};
  let h=`<p class="sm" style="margin:.3em 0 .5em">You have ${price(S.coins)} · Rank ${rank()}</p><div class="shsc"><canvas id="shopC" width="180" height="120" role="img" aria-label="The bait shop: a bait fridge and minnow tank, the owner behind a glass counter of electronics with lures on a pegboard above him, a rod rack, and a shelter on display"></canvas>`
   +SHOPART.CZ.map(([id,x,y,w,ht])=>{const s=SHOP_SECS.find(q=>q[0]===id),pc=(v,d)=>(v/d*100).toFixed(2)+'%';
-   return `<button class="shz" data-tab="${id}" aria-pressed="${id===shopTab}" aria-label="${s?'Look at the '+s[1]:'Ask the owner what\'s biting'}" style="left:${pc(x,180)};top:${pc(y,120)};width:${pc(w,180)};height:${pc(ht,120)}"><span>${s?s[2]:'Ask'}</span></button>`}).join('')
-  +`</div><div class="say">${esc(say)}</div>`;
- if(tip)h+=tipBox();
+   return `<button class="shz" data-tab="${id}" aria-pressed="${id===shopTab}" aria-label="${s?'Look at the '+s[1]:'Talk to the owner'}" style="left:${pc(x,180)};top:${pc(y,120)};width:${pc(w,180)};height:${pc(ht,120)}"><span>${s?s[2]:'Talk'}</span></button>`}).join('')
+  +`</div>${say?`<div class="say${bub?' bub':''}">${bub?'<b>Tip:</b> ':''}${esc(say)}</div>`:''}`;
+ if(tip)h+=talkBox();
  else h+=`<div class="shelf"><b>${sec[1]}</b><div class="tiles">${items.map(x=>`<button class="tl" data-sel="${x.id}" aria-pressed="${x===sel}"><canvas data-icon="${x.icon}" width="16" height="16" aria-hidden="true"></canvas><span>${esc(x.name)}</span><span class="pt ${x.st}">${x.tag}</span></button>`).join('')}</div></div>`
   +`<div class="selb">${sel?`<b>${esc(sel.name)}</b>${sel.act}`:'<span class="sm">Tap something on the counter.</span>'}</div>`;
  openM('Bait shop',h);SHOPART.scene($('shopC'),shopTab);document.querySelectorAll('#mb canvas[data-icon]').forEach(c=>SHOPART.icon(c,c.dataset.icon));tipPaint()}
 $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
- if(t.dataset.tab){shopTab=t.dataset.tab;shopSel=null;shop();return}
+ if(t.dataset.tab){if(t.dataset.tab!==shopTab)TALK=null;shopTab=t.dataset.tab;shopSel=null;shop();return}
+ if(t.dataset.talk){talk(t.dataset.talk);return}
  if(t.dataset.sel){shopSel=t.dataset.sel;shop();return}
  if(t.dataset.go){goSpot(t.dataset.go);return}
  if(t.dataset.pin){if(performance.now()-mvDrag>350)goSpot(t.dataset.pin);return}
@@ -1785,14 +1912,14 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
  const k=t.dataset.k,id=t.dataset.id;if(!k)return;
  if(k==='use'){S[t.dataset.c]=id;save();hud();shop();return}
  const lists={bait:[BAITS,'baits','bait'],lure:[LURES,'lures','lure'],rod:[RODS,'rods','rod'],line:[LINES,'lines','line'],shelter:[SHELTER,'shelters','shelter']};
- if(k==='ldr'){if(!S.leader){if(S.coins<LEADER.price||rank()<LEADER.rank)return;S.coins-=LEADER.price;S.leader=1;S.useLeader=1;sfx.buy();toast('Steel leader tied on.')}else S.useLeader=S.useLeader?0:1;save();hud();shop();return}
- if(k==='tip'){if(!S.tipup&&S.coins>=TIP.price&&rank()>=TIP.rank){S.coins-=TIP.price;S.tipup=1;save();sfx.buy();hud();shop();toast('Buy minnows, then set it from the lake map.')}return}
- if(k==='lantern'){if(!S.lantern&&S.coins>=LANTERN.price&&rank()>=LANTERN.rank){S.coins-=LANTERN.price;S.lantern=1;save();sfx.buy();hud();shop();toast('At sundown you can light it and keep fishing.')}return}
- if(k==='atv'){if(!S.atv&&(S.lic.island||S.lic.muskeg)&&S.coins>=ATV.price&&rank()>=ATV.rank){S.coins-=ATV.price;S.atv=1;save();sfx.buy();hud();shop();toast('The ATV and sled are yours. Ride them on Island Reach and Big Muskeg.')}return}
- if(k==='gps'){if(!S.gps&&S.coins>=GPS.price&&rank()>=GPS.rank){S.coins-=GPS.price;S.gps=1;MAPC=null;save();sfx.buy();hud();shop();toast('Every lake map now has depth lines and waypoints.')}return}
- if(k==='elec'){const i=+id,x=ELEC[i];if(S.coins>=x.price&&i===S.tier+1&&rank()>=x.rank){S.coins-=x.price;S.tier=i;if(i===2)S.view='sonar';save();sfx.buy();hud();shop()}return}
+ if(k==='ldr'){if(!S.leader){if(S.coins<LEADER.price||rank()<LEADER.rank)return;S.coins-=LEADER.price;S.leader=1;S.useLeader=1;sfx.buy();bought('ldr');toast('Steel leader tied on.')}else S.useLeader=S.useLeader?0:1;save();hud();shop();return}
+ if(k==='tip'){if(!S.tipup&&S.coins>=TIP.price&&rank()>=TIP.rank){S.coins-=TIP.price;S.tipup=1;save();sfx.buy();hud();bought('tip');shop();toast('Buy minnows, then set it from the lake map.')}return}
+ if(k==='lantern'){if(!S.lantern&&S.coins>=LANTERN.price&&rank()>=LANTERN.rank){S.coins-=LANTERN.price;S.lantern=1;save();sfx.buy();hud();bought('lantern');shop();toast('At sundown you can light it and keep fishing.')}return}
+ if(k==='atv'){if(!S.atv&&(S.lic.island||S.lic.muskeg)&&S.coins>=ATV.price&&rank()>=ATV.rank){S.coins-=ATV.price;S.atv=1;save();sfx.buy();hud();bought('atv');shop();toast('The ATV and sled are yours. Ride them on Island Reach and Big Muskeg.')}return}
+ if(k==='gps'){if(!S.gps&&S.coins>=GPS.price&&rank()>=GPS.rank){S.coins-=GPS.price;S.gps=1;MAPC=null;save();sfx.buy();hud();bought('gps');shop();toast('Every lake map now has depth lines and waypoints.')}return}
+ if(k==='elec'){const i=+id,x=ELEC[i];if(S.coins>=x.price&&i===S.tier+1&&rank()>=x.rank){S.coins-=x.price;S.tier=i;if(i===2)S.view='sonar';save();sfx.buy();hud();bought('elec'+i);shop()}return}
  const [arr,own,cur]=lists[k],x=find(arr,id);if(S.coins<x.price||rank()<gearRank(x)||(x.need&&!S.lic[x.need]))return;
- S.coins-=x.price;if(x.daily)S[x.id+'Day']=S.day;else S[own].push(x.id);S[cur]=x.id;save();sfx.buy();hud();shop()});
+ S.coins-=x.price;if(x.daily)S[x.id+'Day']=S.day;else S[own].push(x.id);S[cur]=x.id;bought(x.id);save();sfx.buy();hud();shop()});
 
 /* map */
 let MAPC=null;
@@ -1887,7 +2014,7 @@ function mapGest(){const c=$('mapc'),box=c&&c.parentNode;if(!box)return;const sc
  box.addEventListener('wheel',e=>{e.preventDefault();const xy=at(e);zoomAt(MV.z*Math.exp(-e.deltaY*.002),xy[0],xy[1])},{passive:false})}
 addEventListener('resize',()=>{if($('mapc'))renderMap()});
 // the spots the map shows: the named ones, plus the lake's hidden spot once you own the GPS map
-const mapPins=()=>{const h=HID[S.lake];return LK().pins.concat(S.gps&&h?[{id:'hid',name:LK().st[h.type].name,x:h.x,y:h.y,hid:1}]:[])};
+const mapPins=()=>{const h=HID[S.lake],hs=hotSpot();return LK().pins.concat(S.gps&&h?[{id:'hid',name:LK().st[h.type].name,x:h.x,y:h.y,hid:1}]:[],hs?[{id:'hotspot',name:'Hot spot',x:hs.x,y:hs.y}]:[])};
 // Pine Narrows map: depth shading (darker = deeper), the reef's rocks, cabbage, the open water where the river comes in,
 // the landing with your truck, and a few fish houses out by the narrows
 function paintPine(x,p){
@@ -1967,8 +2094,8 @@ function drawMap(){if(!$('mapc'))return;renderMap();
   const btns=(here?'<span class="tag">You\'re here</span>':`<button data-go="pick">${devOn('travel')?'Teleport':`${canRide()?'Ride':'Walk'} · ${mn} min`}</button>`)+(canTU&&inTU?`<button data-tu="set">Set tip-up · ${runMin(S.loc,pick)*2+5} min</button>`:'');
   el.innerHTML=row(`${info.name} · ${info.ft} ft`,`${info.name!==info.kind?info.kind:S.gps&&HID[S.lake]&&info.type===HID[S.lake].type?'Only the GPS map shows it':'Unnamed spot'}${(S.press[info.key]||{s:0}).s>3?' · fished hard today':''}${pullTU&&!here?' · too far from your tip-up, you\'d pull it on the way':''}`,`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${btns}</div>`)}}
 function lakeMap(){pick=null;MV={z:MZS(),ox:S.loc.x-60,oy:S.loc.y-40};mvClamp(); // opens at Mill Pond scale around your hole: a bigger lake runs off the edges
- const hot=S.tips?tipFor(tipWin()).pin:'';
- let h=`<p class="sm" style="margin:.3em 0 0">${LK().name} · Day ${S.day} · ${fmtT(S.time)} · you're at ${esc(spot().name)}</p><div class="map"><canvas id="mapc"></canvas>${mapPins().map(p=>`<button class="pin${p.id===hot?' hot':''}${p.hid?' hid':''}" data-pin="${p.id}" aria-label="${esc(p.name)}">${esc(p.name)}</button>`).join('')}<div class="mapz"><button data-mz="in" aria-label="Zoom in">+</button><button data-mz="out" aria-label="Zoom out">−</button></div></div><p class="sm" style="margin:.3em 0 0">${S.gps?`GPS: a depth line every ${LK().cstep} ft. The pink pin is a spot only the GPS shows. `:''}Pinch, double-tap or press + to zoom in for names and depths.</p><div id="pickrow"></div>${tipBox()}<div id="turow"></div><div id="wprow"></div>`;
+ const hot='hotspot';
+ let h=`<p class="sm" style="margin:.3em 0 0">${LK().name} · Day ${S.day} · ${dateOf()}, ${SEASON_NAME[seasonId()].toLowerCase()} · ${fmtT(S.time)} · you're at ${esc(spot().name)}</p><div class="map"><canvas id="mapc"></canvas>${mapPins().map(p=>`<button class="pin${p.id===hot?' hot':''}${p.hid?' hid':''}" data-pin="${p.id}" aria-label="${esc(p.name)}">${esc(p.name)}</button>`).join('')}<div class="mapz"><button data-mz="in" aria-label="Zoom in">+</button><button data-mz="out" aria-label="Zoom out">−</button></div></div><p class="sm" style="margin:.3em 0 0">${S.gps?`GPS: a depth line every ${LK().cstep} ft. The pink pin is a spot only the GPS shows. `:''}Pinch, double-tap or press + to zoom in for names and depths.</p><div id="pickrow"></div>${toldBox()}<div id="turow"></div><div id="wprow"></div>`;
  h+=`<h3>Other lakes</h3>`+Object.values(LAKES).filter(l=>l.id!==S.lake).map(l=>{const own=!l.lic||S.lic[l.id],ok=lakeOK(l),mn=driveMin(l);
   const right=own?(prevMode==='wait'?`<button data-lk="go:${l.id}">${devOn('travel')?'Teleport':`Drive · ${mn} min`}</button>`:'<span class="tag">Licensed</span>')
    :ok?`<button data-lk="buy:${l.id}" ${S.coins<l.lic?'disabled':''}>License · ${price(l.lic)}</button>`:'<span class="tag lk">Locked</span>';
@@ -1999,6 +2126,16 @@ function goSpot(id){if(id&&id!=='pick'){const p=mapPins().find(q=>q.id===id);if(
 
 /* journal */
 let jTab='goals';
+const WINTER_RULES=[
+ ['First ice: go shallow','From Dec 15 into early January, fish are up in the weeds and shallow water, 12 feet or less, and they feed hard.'],
+ ['Mid-winter: go deep','By early January the weeds die back and most fish slide out to the drop-offs and basins. Shallow spots go quiet until late February.'],
+ ['Burbot spawn in mid-winter','From January into February, burbot gather to spawn and bite better, especially after dark.'],
+ ['Late ice: back shallow','From mid-February fish move back into the shallows. Walleye, pike and perch stack up near current: river mouths, narrows and necks.'],
+ ['Fronts move the bite','A falling barometer before a front turns the bite on. The bluebird day after a cold front is the toughest bite there is. Slow down and be patient.'],
+ ['Storms and cold fronts chill you','You get cold faster in a snowstorm and on a bitter bluebird day. Mid-winter is colder, late ice milder. A heated shelter stops the cold.'],
+ ['Ask about the weather','The bait shop owner knows the season and tomorrow\'s forecast. So does the end of every day.'],
+ ['Chat before you ask','Say hello to the bait shop owner and make a little small talk before you ask what\'s biting. Buying something helps too. A friendly regular hears more, and on a good day he\'ll mark a hot spot that\'s good until dark.'],
+];
 const RULES=[
  ['Fish live on structure','Weeds, drop-offs, docks and rock hold fish. Flat mud with nothing on it is mostly empty water.'],
  ['Mud flats are a gamble','Nothing lives on a flat, but a school of perch sometimes cruises across one. If one bites, more are right behind it.'],
@@ -2047,7 +2184,7 @@ function readCode(t){t=(t||'').replace(/\s+/g,'');if(!t.startsWith('AA1-'))retur
 let pendingLoad=null;
 function saveTab(){const who=DEV?'this dev sandbox':'this copy of the game',hs=S.hints||'auto';
  return `<h3>Word hints</h3><p class="sm">The words in the middle of the screen, plus the steps and green marks when you bait the tip-up. Auto drops each one once you've done that thing a few times. Pick Always to bring them all back.</p><div class="tabs">${[['auto','Auto'],['always','Always'],['off','Off']].map(([k,n])=>`<button data-hs="${k}" aria-pressed="${k===hs}">${n}</button>`).join('')}</div>
- <h3>Bait shop tips</h3><p class="sm">A fish, a spot, a time and a bait, on the map and in the shop, plus a nudge when the bite goes slow.</p><div class="tabs">${[[1,'On'],[0,'Off']].map(([k,n])=>`<button data-tp="${k}" aria-pressed="${k===(S.tips?1:0)}">${n}</button>`).join('')}</div>
+ <h3>Bait shop tips</h3><p class="sm">Ask the owner at the bait shop and he'll tell you a fish, a spot, a time and a bait, and maybe a hot spot. What he tells you goes on the lake map, plus a nudge when the bite goes slow. Off: he keeps it to himself.</p><div class="tabs">${[[1,'On'],[0,'Off']].map(([k,n])=>`<button data-tp="${k}" aria-pressed="${k===(S.tips?1:0)}">${n}</button>`).join('')}</div>
  <h3>Move my save</h3><p class="sm" style="margin:.3em 0 0">Your progress is saved in ${who} only. To move it, copy your save here, then load it in the other copy (the home-screen app, the Claude test copy, or a new phone).</p>
  <h4>Copy my save</h4><div class="tabs"><button data-sv="copy">Copy my save</button></div><textarea id="svOut" readonly rows="3" hidden></textarea><p class="sm" id="svMsg"></p>
  <h4>Load a save</h4><p class="sm">Paste a save code below. It replaces the game in ${who}.</p><textarea id="svIn" rows="3" placeholder="AA1-..."></textarea>
@@ -2062,10 +2199,10 @@ function saveAct(a){const out=$('svOut'),msg=$('svMsg');
   $('svOk').innerHTML=row('Replace this game?',`Now: Rank ${rank()}, day ${S.day}, ${S.coins}c. Loaded save: Rank ${rankOf(s.xp)}, day ${s.day||1}, ${s.coins||0}c. This can't be undone.`,'<button data-sv="load">Replace</button>')}
  else if(a==='load'&&pendingLoad){try{localStorage.setItem(KEY,JSON.stringify(Object.assign(fresh(),pendingLoad)))}catch(e){toast('Could not save on this device');return}location.reload()}}
 function journal(){const r=rank(),n=caughtTotal();
- let h=`<p style="margin:.4em 0 0">Rank ${r} · ${S.xp} / ${RXP(r+1)} XP to rank ${r+1}</p><p class="sm">${n} fish caught · Day ${S.day}${RANK_UNLOCK[r+1]?` · Next rank unlocks: ${RANK_UNLOCK[r+1]}`:''}</p>`;
+ let h=`<p style="margin:.4em 0 0">Rank ${r} · ${S.xp} / ${RXP(r+1)} XP to rank ${r+1}</p><p class="sm">${n} fish caught · Day ${S.day} · ${dateOf()}${winterN()>1?` (winter ${winterN()})`:''} · ${SEASON_NAME[seasonId()]} · ${wx().name}${RANK_UNLOCK[r+1]?` · Next rank unlocks: ${RANK_UNLOCK[r+1]}`:''}</p>`;
  h+=`<div class="tabs">${[['goals','Goals + fish'],['rules','Rule book'],['save','Settings']].map(([k,t])=>`<button data-jt="${k}" aria-pressed="${k===jTab}">${t}</button>`).join('')}</div>`;
  if(jTab==='save'){openM('Journal',h+saveTab());return}
- if(jTab==='rules'){h+='<h3>Rules of the ice</h3>'+RULES.map(([a,b])=>row(a,b,'')).join('')+'<h3>Mill Pond notes</h3>'+POND.map(([a,k,b])=>row(`${a} · ${k}`,b,'')).join('')
+ if(jTab==='rules'){h+='<h3>Rules of the ice</h3>'+RULES.map(([a,b])=>row(a,b,'')).join('')+'<h3>The winter</h3>'+WINTER_RULES.map(([a,b])=>row(a,b,'')).join('')+'<h3>Mill Pond notes</h3>'+POND.map(([a,k,b])=>row(`${a} · ${k}`,b,'')).join('')
   +(S.lic.pine?'<h3>Pine Narrows notes</h3>'+PINE_NOTES.map(([a,k,b])=>row(`${a} · ${k}`,b,'')).join(''):'')
   +(S.lic.island?'<h3>Island Reach notes</h3>'+ISLAND_NOTES.map(([a,k,b])=>row(`${a} · ${k}`,b,'')).join(''):'')
   +(S.lic.muskeg?'<h3>Big Muskeg notes</h3>'+MUSKEG_NOTES.map(([a,k,b])=>row(`${a} · ${k}`,b,'')).join(''):'');openM('Journal',h);return}
@@ -2089,6 +2226,8 @@ function devPanel(){const d=S.dev,tg=(k,n,desc)=>row(n,desc,`<button data-dev="t
  h+='<h3>Powers</h3>'+tg('nocold','No cold','Fish all day without walking back to warm up.')+tg('travel','Teleport','Walking on the map is instant and a new hole takes one crank.')+tg('fast','Fast bites','Fish show up and bite about 3 times as often.');
  h+='<h3>Lake</h3><div class="tabs">'+Object.values(LAKES).map(l=>`<button data-dev="lake:${l.id}" aria-pressed="${S.lake===l.id}">${l.name}</button>`).join('')+'</div>';
  h+='<h3>Jump to</h3><div class="tabs">'+[[390,'Dawn'],[720,'Midday'],[960,'Dusk'],[1140,'Night']].map(([m,n])=>`<button data-dev="time:${m}">${n} · ${fmtT(m)}</button>`).join('')+'</div>';
+ h+=`<h3>Season · ${dateOf()}</h3><div class="tabs">`+[['first',10],['mid',43],['late',78]].map(([id,w])=>`<button data-dev="season:${w}" aria-pressed="${seasonId()===id}">${SEASON_NAME[id]}</button>`).join('')+'</div>';
+ h+='<h3>Weather</h3><div class="tabs">'+[['','As forecast'],...Object.entries(WX).map(([k,x])=>[k,x.name])].map(([k,n])=>`<button data-dev="wx:${k}" aria-pressed="${(S.dev.wx||'')===k}">${n}</button>`).join('')+'</div>';
  h+='<h3>Tip-up</h3>'+(S.tu&&S.tu.flag==null?row('Pop the flag now','Trips your tip-up right away.','<button data-dev="flag">Pop it</button>'):S.tu?row('Pop the flag now','The flag is already up.',''):row('Pop the flag now','Set a tip-up on the lake map first.',''));
  h+='<h3>Junk</h3>'+row('Snag some junk','Close this, and the next thing off the bottom is junk.','<button data-dev="junk">Snag it</button>');
  h+='<h3>Sandbox</h3>'+row('Give me all the gear','Owns every bait, lure, rod, line, shelter, the lantern, the tip-up, live sonar, the ATV and the GPS map, plus today\'s minnows.','<button data-dev="gear">Do it</button>')
@@ -2098,6 +2237,8 @@ function devPanel(){const d=S.dev,tg=(k,n,desc)=>row(n,desc,`<button data-dev="t
 function devAct(a){if(!DEV)return;
  if(a.startsWith('t:')){const k=a.slice(2);S.dev[k]=S.dev[k]?0:1}
  else if(a.startsWith('time:')){S.time=+a.slice(5);if(S.time>=DARK){S.lantern=1;S.lit=S.day}else S.lit=0; /* the night jump comes with a lit lantern */S.cold=0;S.daily={};fish=[];biter=null;biteStage='';lastCk='';toast(`It's ${fmtT(S.time)}`)}
+ else if(a.startsWith('season:')){const nd=(winterN()-1)*WINTER+(+a.slice(7)),was=S.day;for(const k of ['minnowDay','suckerDay'])if(S[k]===was)S[k]=nd;if(S.lit===was)S.lit=nd;S.day=nd;S.daily={};fish=[];biter=null;biteStage='';lastCk='';toast(`It's ${dateOf()}, ${SEASON_NAME[seasonId()].toLowerCase()}`)}
+ else if(a.startsWith('wx:')){S.dev.wx=a.slice(3)||0;toast(`Weather: ${wx().name}`)}
  else if(a.startsWith('lake:')){const id=a.slice(5);if(LAKES[id]&&id!==S.lake){S.lic[id]=1;prevMode='wait';F=null;TU=null;travel(id,true);return}}
  else if(a==='junk'){closeM();if(mode==='wait'){resetBait(true);junkIn=.6}return}
  else if(a==='flag'){if(S.tu&&S.tu.flag==null){S.tu.calm=0;tuFlag(locInfo(S.tu.x,S.tu.y));save();closeM();return}}
@@ -2110,7 +2251,7 @@ if(DEV)$('start').insertAdjacentHTML('beforeend','<p class="sm devtag">Dev mode 
  if(tp.length>=5){tp=[];try{if(DEV)localStorage.removeItem(DEVKEY);else localStorage.setItem(DEVKEY,'1')}catch(e){}location.reload()}})}
 
 $('bX').onclick=closeM;
-$('bShop').onclick=()=>{shopTab=S.tips?'tip':'bait';shopSel=null;shop()};$('bBait').onclick=()=>{shopTab='bait';shopSel=null;shop()};$('bLog').onclick=journal;$('bMap').onclick=lakeMap;
+$('bShop').onclick=()=>{shopTab='bait';shopSel=null;TALK=null;shopSay=S.daily._talk&&S.daily._talk.did.hi?'Back again?':'';shop()};$('bBait').onclick=()=>{shopTab='bait';shopSel=null;shop()};$('bLog').onclick=journal;$('bMap').onclick=lakeMap;
 $('bDrill').onclick=()=>{if(mode==='wait'){S.needDrill=true;startDrill()}};
 $('bSnd').onclick=()=>{mute=!mute;$('bSnd').style.textDecoration=mute?'line-through':'';$('bSnd').setAttribute('aria-label',mute?'Sound off':'Sound on')};
 $('bFlag').onclick=tuGo;
