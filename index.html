@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
+/*@src 01-style.css*/
 /* Pixelify Sans draws its 5 with a curved top that reads as an S at phone size, its bold 2 closes up into an 8, its capital B reads like a G, and its 7 is rounded (Devin asked for a straight one), so those four characters come
    from Tiny5 (also an open-licence Google pixel font). Just those four are embedded here (about 1 KB), so it works offline. */
 @font-face{font-family:'AA Five';src:url(data:font/woff2;base64,d09GMgABAAAAAAOYABAAAAAACGwAAAM9AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhQbHhw6BmA/U1RBVIEgAFQRCAqEGIRACxAAATYCJAMcBCAFhSoHIAwHG24HyASe5/W+zn1JhuAfcMVumDGqzapUUa1rOv1CaNeV8v/v3Sprnk7nMiKhcajpj30Ze6pps1a0GZrJbMOXPCYPKViKprKV64so+IaUYnoXAXxYR2RBIedFDO5Lc+vKjXigu6UcR4HZyhUzNHB9Ss/M+AQJfcszYyQMzpijJIz1zE2QoLgQ6IKuhmU/BqhZExzrdUNcWGI5COdn73FzGuXzH8uXjUWbWsUmgUbNCueeG4pu5KCzl0JZgEr0bQ/cgJDHzWbU4uDQXGL/dLF/bkgEWb9mdbNoqMaVLc2io3V2bNwoBvrwXM+YJGGwEhclZBCDDxoGSpIznBV0pCTRuK/9/BW9ckgM/UEtaSbZn1BXPULKoRCCFpk6BF2F/5MHCp0EiiilnMbCmjcQnM/OI+eOc9u5EWTufFsQx8Gf0P0R8hMqB5AcuJZtCuZUAL1CeaiYDdjA9u3itVSLyltx8nABZJJQLhfJKGxednHxRr2ilyHbK2Q76eygIGi/9BJWRIEPwkGvKOgVh5AYNaJoKjTWEyYKOccWsJT5lM2o11YyrI7wtbgimA8aRtCckC0yL2ZvdQQ6LfSihiSU1TmETvIWYr2YxkJWcvPF17PlXf41vz20Vjviy9vj4fT0/79t/zEsN1of3yGEzvipf9scMSydM7q3AJaj5NhqH5IXu8i6E4C42APNoh5nzAfyoJvEdE8qHZCqHwheUgAKP0kCjQJ+gE4Uz9SG/rraTX/M6UcZE4p0wFAvQPBiK2gE0Qo6XtSAgQ8F6hh9CiTiRxgk4YOXnLz8DtYzyTg9TNDB3PL6MYbpoxmTAXqYZ4w5VjPJjEJvjE6GV75zmMzQyFjBpD8CeX55qZ8JTGaZZQup+0lDbMFkmEGGDEyw300xSxX55DPJFCYTDDC5DM0xM5bBLCZ5nL1BNjIM32VKyWU9JiNp0MMMmyUUZhkOygxNH+dRQAHl6oES5rz/azWNFLGJVqqjX2KYU8Em4ZVlZjLGcHsXUEQZCYUhzNecBNJaZphkBJM+xUID88XBZPD9WRLIKBocLOiHQ8zTSx591TTIp43h4mUyHMkvtv0uHswc0NnpjOs3l55vXhRn90l9DwA=) format('woff2');unicode-range:U+32,U+35,U+37,U+42;font-display:block}
@@ -143,6 +144,7 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 #bGo{font-size:1.2em;font-weight:700;padding:.4em 1.2em;margin-top:.4em}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}#bFlag{animation:none}}
 </style>
+<!--@src 02-body.html-->
 </head>
 <body>
 <div id="wrap"><div id="stage">
@@ -176,6 +178,7 @@ h3{margin:.9em 0 .2em;color:var(--gold);font-size:.95em}
 </div></div>
 <script>
 {
+/*@src 10-helpers.js*/
 const W=180,H=320,HZ=126,ICE=140,WT=152,HX=124;
 // LB: where the bait sits when it's all the way down, as a fraction of the depth. 18% off the bottom, except in deep water
 // (Big Muskeg), where that would be 15 ft up: there it sits 4 ft off the bottom. buildScreens sets it for each spot.
@@ -195,6 +198,7 @@ const DG={0:'111101101101111',1:'010110010010111',2:'111001111100111',3:'1110011
 function num(c,n,x,y,col,sc=1){c.fillStyle=col;String(n).split('').forEach((ch,i)=>{const m=DG[ch];if(!m)return;for(let k=0;k<15;k++)if(m[k]==='1')c.fillRect(x+i*4*sc+(k%3)*sc,y+((k/3)|0)*sc,sc,sc)})}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+/*@src 12-fish.js*/
 /* ================= data ================= */
 // act: bite activity at [dawn, midday, dusk]; night: after dark, by lantern
 const NIGHT_ACT={bluegill:.05,pumpkin:.05,perch:.08,crappie:1,walleye:1.1,pike:.1,musky:.25,laker:.35,whitefish:.6,cisco:.7,burbot:1.9,smallmouth:.05,largemouth:.08};
@@ -224,6 +228,7 @@ const SP=[
  {id:'burbot',name:'Burbot (eelpout)',min:1,max:16,lf:15.5,depth:[.9,.98],base:12,per:4,fight:.04,h:.18,len:56,xp:50,act:[.04,0,.03],limit:4,col:{back:'#4a3a22',body:'#8a713f',belly:'#e2d3a4',fin:'#5e4a2a',out:'#241a0e',mark:'#4e3c20'},pat:'spots',where:'Big Muskeg Lake, after dark'},
 ];
 const SPI=Object.fromEntries(SP.map(s=>[s.id,s]));
+/*@src 14-lakes.js*/
 // What lives on each kind of bottom. life = how many fish come through (1 = busy, near 0 = dead water)
 const STRUCT={
  dock:{name:'Dock',sp:{bluegill:40,pumpkin:30,perch:15,crappie:6},life:1,cap:{}},
@@ -380,6 +385,7 @@ const GW=()=>LK().W||120,GH=()=>LK().H||80; // the lake map grid: 120 x 80 cells
 function locInfo(x,y){const lk=LK(),r=lk.info(x,y);if(!r)return null;const [type,ft]=r;
  const pin=lk.pins.find(p=>Math.hypot(p.x-x,p.y-y)<5),st=lk.st[type];
  return {...st,type,ft:Math.round(ft),x,y,key:`${x/6|0},${y/6|0}`,name:pin?pin.name:st.name,kind:st.name}}
+/*@src 16-gear.js*/
 const BAITS=[
  {id:'wax',name:'Wax worms',price:0,rank:1,desc:'Tiny grubs. Sunfish love them.',aff:{bluegill:1,pumpkin:1,perch:.7,crappie:.4,walleye:.1,pike:.03,musky:.01,laker:.03,whitefish:.4,cisco:.8,burbot:.05,smallmouth:.12,largemouth:.12},big:0},
  {id:'spikes',name:'Spikes',price:30,rank:1,desc:'Maggots that wiggle. Perch and crappie bite better.',aff:{bluegill:.9,pumpkin:.9,perch:1,crappie:.7,walleye:.2,pike:.05,musky:.02,laker:.05,whitefish:.6,cisco:1,burbot:.1,smallmouth:.2,largemouth:.15},big:.1},
@@ -429,6 +435,7 @@ const LANTERN={price:350,rank:12},DARK=1080,LATE=1320;
 const ATV={price:1500,rank:13},GPS={price:2500,rank:15},WP_MAX=8;
 const lit=()=>!!S.lantern&&S.lit===S.day;
 const dayEnd=()=>lit()?LATE:DARK;
+/*@src 18-goals.js*/
 const GOALS=[
  {id:'first',name:'Catch your first fish',xp:50},
  {id:'spots',name:'Catch fish on 4 kinds of bottom',xp:100},
@@ -498,6 +505,7 @@ const lengthIn=(sp,w)=>Math.round(sp.lf*Math.cbrt(w));
 // license before then (S.oldMuskeg, set once when the save loads) keeps the old ranks, so nothing it could buy gets locked away.
 const gearRank=x=>S.oldMuskeg&&x.was?x.was:x.rank;
 
+/*@src 20-save.js*/
 /* ================= save ================= */
 // The game was called Hardwater until 2026-12-14. A save under the old key still loads; new saves use the new key.
 // Dev mode (5 quick taps on the title) plays a separate sandbox save with unlimited coins, so the real game is never touched.
@@ -533,6 +541,7 @@ let LAKE=spot().ft;
    Past 40 ft (deep()) the bait also has to fall from the top after every fish, and fish only notice it near their own depth. */
 let FT=1/LAKE;const deep=()=>LAKE>40;
 
+/*@src 22-time.js*/
 /* ================= time of day ================= */
 const hr=()=>S.time/60;
 // night only starts at 6 PM, so a day without a lantern never sees it
@@ -549,6 +558,7 @@ function tickTime(min){const before=S.time;S.time+=min;
  const hrs=(S.time-before)/60;for(const p of Object.values(S.press)){p.s=Math.max(0,p.s-hrs*1.2);p.h=Math.max(0,p.h-hrs*.4)}
  tuTick(S.time-before)}
 
+/*@src 24-winter-weather.js*/
 /* ================= the winter's arc and the weather (2026-12-29) =================
    The calendar: day 1 is Dec 15, and a winter runs 91 days to Mar 15. After that a new winter starts at first ice.
    Three seasons, blended over 4 days so nothing flips overnight:
@@ -598,6 +608,7 @@ const WX_SAY={steady:'Steady weather. A normal bite.',falling:'The barometer\'s 
 const WX_SOON={steady:'steady weather',falling:'the barometer falling, a good bite',storm:'a snowstorm',front:'a cold front, a tough bite',after:'clearing skies after the front'};
 function forecastLine(d){return `Tomorrow (${dateOf(d)}): ${WX_SOON[wxId(d)]}.${seasonId(d)!==seasonId(d-1)?` ${SEASON_NAME[seasonId(d)]} is coming on.`:''}`}
 
+/*@src 30-art.js*/
 /* ================= static art ================= */
 const SKYC={dawn:['#141f44','#1c2d5c','#283f78','#3f5895','#646aa8','#9876aa','#cc859c','#ec9f8c','#f7c597'],day:['#3a78c8','#4684d0','#5492d8','#64a0de','#78aee4','#8cbcea','#a4caee','#bcd8f2','#d4e5f5'],dusk:['#0f1a3c','#1a2756','#2a3672','#4a4486','#7e558c','#b4637e','#d87862','#ec9452','#f4b25a'],night:['#04071a','#060a22','#080e2a','#0b1333','#0f193d','#142148','#1a2a54','#213460']};
 const SKY={};
@@ -677,6 +688,7 @@ const [MANC,mc]=mk(20,24);MAN.forEach((row,y)=>[...row].forEach((ch,x)=>{if(MP[c
 // You sit right beside the hole (2026-12-24, the cutaway shelter): MX moved from 64 to 92, and the rod got shorter to match.
 const MX=92,MY=ICE-24;
 
+/*@src 32-fish-sprites.js*/
 /* ================= fish sprites ================= */
 const sprc={};
 function fishSprite(sp,L,flip){const k=sp.id+L+(flip?'f':'');if(sprc[k])return sprc[k];
@@ -713,6 +725,7 @@ function fishSprite(sp,L,flip){const k=sp.id+L+(flip?'f':'');if(sprc[k])return s
  sprc[k]=c;return c}
 function upSprite(sp,L){const k='up'+sp.id+L;if(sprc[k])return sprc[k];const s=fishSprite(sp,L);const [r,x]=mk(s.height,s.width);x.translate(0,s.width);x.rotate(-Math.PI/2);x.drawImage(s,0,0);sprc[k]=r;return r}
 
+/*@src 34-junk.js*/
 /* ================= junk off the bottom =================
    Devin's idea (2026-12-19): now and then the bait settles on the bottom and hooks something that isn't a fish. It comes up as
    dead weight: no runs, no head shakes, and no hole finale. Heavy junk can still snap light line if you crank on it. The roll uses
@@ -770,6 +783,7 @@ function landJunk(){const it=F.junk,n=S.junk[it.id]||0;S.junk[it.id]=n+1;F=null;
  const s=junkLit(it),c=$('cc'),z=3;c.height=s.height*z+12;c.width=Math.max(Math.round(c.height*2.4),s.width*z+12);const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(s,(c.width-s.width*z)/2|0,6,s.width*z,s.height*z);
  $('bK').onclick=closeM}
 
+/*@src 40-shop-tips.js*/
 /* ================= word at the bait shop =================
    Daily tips (2026-12-16, Devin's idea): a fish, a spot, a time of day and a bait. Nothing here is written by hand. Each tip is worked
    out from the same numbers that decide the bites (what lives there, the time of day, what likes the bait), so it's always true, and a
@@ -819,6 +833,7 @@ function slowNudge(){const w=tipWin(),d=S.daily._slow||(S.daily._slow={}),k=w+sp
  else if(S.bait!==t.bait&&(bait().aff[t.id]||0)<(find(BAITS,t.bait).aff[t.id]||0))toast(`Slow? Word is the ${f.toLowerCase()} here want ${TIP_BAIT[t.bait]}.`,1,4200);
  else if(pressure()<.6)toast('This hole is about fished out. Drill a fresh one nearby.',1,3200)}
 
+/*@src 42-shop-talk.js*/
 /* ================= talking to the bait shop owner (2026-12-29) =================
    Devin: tips shouldn't just show. Tap the owner and you talk: pick what to say from a short list, one line at a time.
    He only gives real tips to someone who says hello first, every visit. Saying hello, small talk, asking about the weather and
@@ -886,6 +901,7 @@ let shopSay='';
 function bought(id){rapUp('buy');shopSay=BUY_TIP[id]||'';shopSayBub=!!shopSay}
 let shopSayBub=false;
 
+/*@src 44-audio.js*/
 /* ================= audio ================= */
 let ac=null,mute=false;
 function tone(f1,f2,d,type,vol,dl=0){if(mute||!ac)return;const t=ac.currentTime+dl,o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(ac.destination);o.start(t);o.stop(t+d+.02)}
@@ -895,6 +911,7 @@ const sfx={jig:()=>tone(260,190,.05,'triangle',.06),nib:()=>tone(520,480,.03,'si
  rank:()=>[392,523,659,784,1047].forEach((f,i)=>tone(f,f,.12,'triangle',.06,i*.1)),
  flag:()=>[0,.18,.36].forEach(d=>{tone(1180,1180,.08,'square',.05,d);tone(1580,1580,.08,'square',.04,d+.08)})};
 
+/*@src 46-state.js*/
 /* ================= state ================= */
 let mode='title',T=0,lastJig=-9,taps=[],jigOff=0,lift=0,bend=0,lureD=LB,rodTrem=0;
 // Bait control (2026-12-14, from the bite lab): hold to lift, let go and it stays put, tap to jig in place.
@@ -999,6 +1016,7 @@ function hook(){const f=biter;biter=null;biteStage='';f.hd=f.d;const d=diffFor(f
 // Teeth: with no leader, a musky usually bites through the line partway through the fight, and so do some big pike.
 function biteOff(f){if(!f.sp.teeth||S.useLeader)return 0;const p=f.sp.id==='musky'?.7:f.w>=6?.15:.04;return Math.random()<p?rnd(2,9):0}
 
+/*@src 50-drill-tipup.js*/
 /* ================= drilling ================= */
 function startDrill(free){mode='drill';drill={n:0,need:devOn('travel')?1:10,free};biter=null;biteStage='';F=null;holding=false}
 function drillTap(){drill.n++;sfx.drill();tickTime(1.2);for(let i=0;i<4;i++)CHIPS.push({x:HX+rnd(-3,3),y:ICE-2,vx:rnd(-30,30),vy:rnd(-40,-15),t:.6});
@@ -1063,6 +1081,7 @@ function tuMap(a){if(prevMode!=='wait')return;
  if(a==='pull'&&S.tu){tickTime(runMin(S.loc,S.tu)*2);S.tu=null;save();toast('Tip-up pulled.')}
  lakeMap()}
 
+/*@src 54-baiting.js*/
 /* ================= baiting the tip-up (2026-12-26) =================
    Devin picked option 1 of the mock-up canvas "Armchair Angler tip-up baiting mock-ups", with its first netting:
    net a minnow (or sucker) out of the bucket (the net drags in the water and trails your finger; let go to scoop),
@@ -1195,6 +1214,7 @@ function btDraw(g){const cv=$('btv');if(!cv)return;BQ=cv.getContext('2d');BQ.set
  if(g.ph==='push'){const tp=btBack(f.cy,f.Hh,bend,g.hookT),th=2*Math.max(1,Math.round(f.Hh*btProf(g.hookT)));btHook(btX(f.cx,f.L,g.hookT),Math.round(tp-2+g.d*th),g.d>.05); // the point sinks into the body as you hold
   if(guides){const mx=148,my=40,mh=80;bq(mx-1,my-1,8,mh+2,'#070b16');bq(mx,my,6,mh,'#33415c');bq(mx,my+mh*.15,6,mh*.33,'#2f7a3e');bq(mx,my+mh*.48,6,mh*.52,'#8a2a2a');bq(mx-3,my+g.d*mh,12,2,'#ffcf4a')}}}
 
+/*@src 60-update.js*/
 /* ================= update ================= */
 function update(dt){
  T+=dt;taps=taps.filter(t=>T-t<1);lift=Math.max(0,lift-dt*4);
@@ -1280,6 +1300,7 @@ function update(dt){
  bend+=(tb-bend)*Math.min(1,dt*16);rodTrem=trem;
 }
 
+/*@src 62-fight.js*/
 /* ================= fight: tension + hole finale ================= */
 function fight(dt){const Fi=F,pw=Fi.pw;if(Fi.junk){junkFight(dt);return}
  if(Fi.fin){Fi.fx+=Fi.fdir*(3.8+pw*3.2)*(1+.3*Math.sin(T*2.7+Fi.fph))*dt;if(Math.abs(Fi.fx)>1){Fi.fx=Math.sign(Fi.fx);Fi.fdir*=-1}Fi.ten+=(.5-Fi.ten)*dt*3;lureD=.02;Fi.f.d=.02;return}
@@ -1311,6 +1332,7 @@ function finaleTap(){const Fi=F;if(Math.abs(Fi.fx)<FIN_WIN*winNow()){land();retu
  if(Math.random()<.3+.3*Fi.pw){lost('It shook off at the hole!');return}
  Fi.fin=false;Fi.dist=.14;Fi.mode='steady';Fi.mt=1;Fi.ten=.6;toast('Missed the hole! It slid back down.')}
 
+/*@src 64-catch.js*/
 /* ================= catch, xp, goals, day ================= */
 let toastQ=[],toastOn=false;
 function toast(t,gold,ms){toastQ.push([t,gold,ms]);if(!toastOn)nextToast()}
@@ -1469,6 +1491,7 @@ function drawNight(c,p,t){const night=p<.2&&!SC.dark?p/.2:p>.8?1-(p-.8)/.2:1,daw
  for(let i=0;i<4;i++){const k=(t*.5+i/4)%1;c.globalAlpha=.6*(1-k);PX(c,57+k*8,27-k*16,2+k*3,2+k*3,'#c8d0dc')}c.globalAlpha=1;
  if(p>.22&&p<.82)for(let i=0;i<3;i++){const k=(t*.45+i/3)%1;c.globalAlpha=1-k;const zx=60+k*14,zy=34-k*18;PX(c,zx,zy,4,1,'#eef4fb');PX(c,zx+2,zy+1,1,1,'#eef4fb');PX(c,zx+1,zy+2,1,1,'#eef4fb');PX(c,zx,zy+3,4,1,'#eef4fb')}c.globalAlpha=1}
 
+/*@src 70-draw.js*/
 /* ================= draw ================= */
 function drawSky(){const p=phase();g.drawImage(SKY.day,0,0);
  if(p.dawn>0){g.globalAlpha=p.dawn;g.drawImage(SKY.dawn,0,0)}if(p.dusk+p.night>0){g.globalAlpha=Math.min(1,p.dusk+p.night);g.drawImage(SKY.dusk,0,0)}
@@ -1741,6 +1764,7 @@ function draw(){
  if(p.night>0){g.globalAlpha=p.night;g.drawImage(NDARK,0,0);if(v==='murk'){g.fillStyle='rgba(4,6,24,.45)';g.fillRect(0,WT,W,H-WT)}g.globalAlpha=1;lantern(g,LX,LY,Math.sin(T*9)+Math.sin(T*23)*.5+.6)}
  if(mode==='fight')drawFight()}
 
+/*@src 80-hud.js*/
 /* ================= HUD + UI ================= */
 let lastHint='';
 /* Word hints. Auto (the default) retires each kind once you've done that thing enough to read it from the picture;
@@ -1772,6 +1796,7 @@ let prevMode='wait';
 function openM(title,html,card){if(mode!=='pause')prevMode=mode==='title'?'wait':mode;mode='pause';holding=false;$('mt').textContent=title;$('mh').hidden=!!card;$('mb').innerHTML=html;$('modal').hidden=false}
 function closeM(){$('modal').hidden=true;mode=(prevMode==='fight'&&F)?'fight':(prevMode==='drill'&&drill)?'drill':(prevMode==='tipup'&&TU)?'tipup':'wait';if(S.needDrill&&mode==='wait')startDrill();hud();lastCk=''}
 
+/*@src 82-shop.js*/
 /* shop */
 /* The bait shop picture (2026-12-24, Devin's pick from the mock-ups: the shop floor plus the owner). Pixel art drawn in code, 180 x 120:
    a glass-front bait fridge and the minnow tank on the left, the lure pegboard over the owner, electronics in his glass counter,
@@ -1921,6 +1946,7 @@ $('mb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
  const [arr,own,cur]=lists[k],x=find(arr,id);if(S.coins<x.price||rank()<gearRank(x)||(x.need&&!S.lic[x.need]))return;
  S.coins-=x.price;if(x.daily)S[x.id+'Day']=S.day;else S[own].push(x.id);S[cur]=x.id;bought(x.id);save();sfx.buy();hud();shop()});
 
+/*@src 84-map.js*/
 /* map */
 let MAPC=null;
 // the painted lake map, one pixel per lake cell (120 x 80). The GPS depth lines, pins and markers are drawn over it at screen size by renderMap.
@@ -2101,6 +2127,7 @@ function lakeMap(){pick=null;MV={z:MZS(),ox:S.loc.x-60,oy:S.loc.y-40};mvClamp();
    :ok?`<button data-lk="buy:${l.id}" ${S.coins<l.lic?'disabled':''}>License · ${price(l.lic)}</button>`:'<span class="tag lk">Locked</span>';
   return row(l.name,l.fish+'.'+(own?'':` Needs Rank ${l.rank}, ${l.keyText} and a ${l.lic}c license.`),right)}).join('');
  openM('Lake map',h);drawMap();tipPaint();mapGest()}
+/*@src 86-travel.js*/
 // Travel between lakes. Each lake keeps where you were standing and how hard you fished each spot (S.away holds the lakes you're not on).
 const lakeOK=l=>rank()>=(l.rank||1)&&(!l.keys||!!l.keys());
 const driveMin=l=>devOn('travel')?0:Math.max(l.drive||0,LK().drive||0)||45; // the farther lake sets the drive
@@ -2124,6 +2151,7 @@ function goSpot(id){if(id&&id!=='pick'){const p=mapPins().find(q=>q.id===id);if(
    lines:[[0,'Sled hitched up.'],[.18,`Riding out to ${to}.`],[.82,'Unloading the sled.']],done:()=>{closeM();toast(`Rode ${mn} min to ${to}`)}});return}
  $('modal').hidden=true;prevMode='wait';startDrill();hud();lastCk='';toast(mn?`Walked ${mn} min to ${spot().name}`:`Teleported to ${spot().name}`)}
 
+/*@src 88-journal.js*/
 /* journal */
 let jTab='goals';
 const WINTER_RULES=[
@@ -2219,6 +2247,7 @@ function journal(){const r=rank(),n=caughtTotal();
  document.querySelectorAll('#mb canvas[data-junk]').forEach(c=>{const s=junkSprite(JUNK.find(j=>j.id===c.dataset.junk));c.width=40;c.height=24;const x=c.getContext('2d');x.imageSmoothingEnabled=false;const z=Math.min(2,Math.floor(36/s.width)||1);x.drawImage(s,(40-s.width*z)/2|0,(24-s.height*z)/2|0,s.width*z,s.height*z)});
  document.querySelectorAll('#mb canvas[data-sp]').forEach(c=>{const sp=SPI[c.dataset.sp],s=fishSprite(sp,36);c.width=40;c.height=24;c.getContext('2d').drawImage(s,2,Math.round((24-s.height)/2))})}
 
+/*@src 90-dev.js*/
 /* dev mode: a sandbox save with unlimited coins and a few powers, for trying things out */
 function devPanel(){const d=S.dev,tg=(k,n,desc)=>row(n,desc,`<button data-dev="t:${k}" aria-pressed="${!!d[k]}">${d[k]?'On':'Off'}</button>`);
  let h='<p class="sm" style="margin:.4em 0 0">This is a sandbox save. Anything you do here stays here; your real game is untouched.</p>';
@@ -2250,6 +2279,7 @@ if(DEV)$('start').insertAdjacentHTML('beforeend','<p class="sm devtag">Dev mode 
 {let tp=[];document.querySelector('#start h1').addEventListener('click',()=>{const n=performance.now();tp=tp.filter(t=>n-t<3000);tp.push(n);
  if(tp.length>=5){tp=[];try{if(DEV)localStorage.removeItem(DEVKEY);else localStorage.setItem(DEVKEY,'1')}catch(e){}location.reload()}})}
 
+/*@src 92-controls.js*/
 $('bX').onclick=closeM;
 $('bShop').onclick=()=>{shopTab='bait';shopSel=null;TALK=null;shopSay=S.daily._talk&&S.daily._talk.did.hi?'Back again?':'';shop()};$('bBait').onclick=()=>{shopTab='bait';shopSel=null;shop()};$('bLog').onclick=journal;$('bMap').onclick=lakeMap;
 $('bDrill').onclick=()=>{if(mode==='wait'){S.needDrill=true;startDrill()}};
@@ -2275,6 +2305,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(BG)btTick(dt);
  viewTick(dt);draw();hint();hudTick();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
+/*@src 99-end.html*/
 }
 /* Offline copy for the home-screen app (sw.js). Only on the real site: the claude.ai test copy has no sw.js. */
 if('serviceWorker' in navigator&&/\.github\.io$/.test(location.hostname))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
