@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2026.12.29-1904">
+<html lang="en" data-version="2026.12.29-1915">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -991,27 +991,31 @@ function pickBT(sp){const p=phase(),ws=Object.entries(BITES[sp.id]||{follower:1}
 const homeState=f=>f.bt==='follower'||f.bt==='lifter'?'under':f.bt==='looker'?'stare':'inspect';
 const aff=f=>(bait().aff[f.sp.id]||0)*(lure().mult[f.sp.id]||1)*(S.useLeader&&!f.sp.teeth?.75:1);
 function jig(){jigStroke();lift=1;lastJig=lastMove=T;taps.push(T);stillT=0;dropping=false;sfx.jig(); // the rod stroke itself: src/48-jig.js
- for(const f of fish)if(f.state==='stare')f.d=Math.min(.97,f.d+.5*FT)} // jigging at a looker pushes it back
+ for(const f of fish)if(f.state==='stare')f.d=Math.min(.97,f.d+.5*FT); // jigging at a looker pushes it back
+ moodJig()} // and stirs up the moods: src/58-fish-moods.js
 // bubbles rising off the fish: the bite cue on the flasher and live sonar. 1 for a peck, 3 for a bite, 6 for a rocket
 function bubbles(f,n){for(let i=0;i<n;i++)BUBS.push({t:-i*.12,dur:1.2,fx:f.x,fd:f.d,dx:rnd(-2,2),ph:rnd(0,6)})}
 let quietT=0;
 function startBite(f){biter=f;quietT=0;f.state='bite';f.t=0;
  if(f.bt==='picker'){f.pecks=1+(Math.random()*3|0);biteStage='nibble';biteT=rnd(.25,.4);bubbles(f,1);sfx.nib();return}
  if(f.bt==='lifter'){biteStage='slack';biteT=winFor(f)*1.1;bubbles(f,3);sfx.bite();return}
+ const q=f.q;biteAge=0;
+ if(q&&q.bite==='tap'){f.pecks=2;biteStage='nibble';biteT=rnd(.22,.36);bubbles(f,1);sfx.nib();return} // a curious fish taps it a few times first
  const nib=f.sp.long||f.sp.id==='laker'?.1:.2;f.pecks=0;
- if(Math.random()<nib){biteStage='nibble';biteT=rnd(.4,.8);bubbles(f,1);sfx.nib()}else{biteStage='bite';biteT=winFor(f);bubbles(f,3);sfx.bite()}}
+ if(Math.random()<nib){biteStage='nibble';biteT=rnd(.4,.8);bubbles(f,1);sfx.nib()}else{biteStage='bite';biteT=winFor(f);bubbles(f,q&&q.bite==='slam'?6:q&&q.bite==='tick'?1:3);sfx.bite()}}
 // a fish that's checked the bait over decides whether to commit (same odds the old bite roll used)
-const commits=f=>Math.random()<(f.sp.picky||1)*clamp(aff(f)*1.1*lureTime()*Math.sqrt(act(f.sp))*Math.sqrt(pressure())*wx().commit*(devOn('fast')?3:1),.2,.92);
+// (since 2026-12-29 the fish's mood changes it: bold ones commit more, shy ones less, a fired-up grumpy one more)
+const commits=f=>Math.random()<(f.sp.picky||1)*clamp(aff(f)*1.1*lureTime()*Math.sqrt(act(f.sp))*Math.sqrt(pressure())*wx().commit*(devOn('fast')?3:1)*(f.q?f.q.commit*(1+.25*f.heat):1),f.q?.15:.2,f.q?.95:.92);
 const diffFor=f=>clamp(Math.log2(f.w*2)/5.5+f.sp.fight,0,1);
-const winFor=f=>(.95-diffFor(f)*.3)*rod().win;
-function releaseBiter(leave){const f=biter;biter=null;biteStage='';if(!f)return;if(leave)f.state='leave';else{f.state=homeState(f);f.t=f.dur*.5}}
+const winFor=f=>(.95-diffFor(f)*.3)*rod().win*(f.q?f.q.win:1); // a mood's bite lasts longer (lazy, shy) or shorter (grumpy): src/58-fish-moods.js
+function releaseBiter(leave){const f=biter;biter=null;biteStage='';if(!f)return;if(leave){f.state='leave';f.flee=1}else{f.state=homeState(f);f.t=f.dur*.5}}
 function tap(){
  if(mode==='drill'){drillTap();return}
  if(mode==='tipup'){tuTap();return}
  if(mode==='fight'){if(F.fin)finaleTap();else holding=true;return}
  if(mode!=='wait')return;
  if(biter){if(biteStage==='bite'||biteStage==='slack'){hook();return}
-  const spook=Math.random()<.55;releaseBiter(spook);toast(spook?'Too early. It spooked.':'Too early, just a peck!');jig();return}
+  const spook=Math.random()<(biter.q?clamp(.2+biter.q.hes,.2,.9):.55);releaseBiter(spook);toast(spook?'Too early. It spooked.':'Too early, just a peck!');jig();return} // a shy fish spooks more easily than a bold one
  pressT=T;dropping=false;jig()} // the jig starts as the finger lands (since 2026-12-29); held past .18 s it turns into a lift
 function release(){const was=pressT;pressT=-1;if(lifting){lifting=false;stillT=0}else if(was>=0&&mode==='wait')popEnd=Math.max(popEnd,T)} // a tap: the rod drops once the stroke has had its moment
 function hook(){const f=biter;biter=null;biteStage='';f.hd=f.d;const d=diffFor(f); // hd: how deep it was when it bit
@@ -1269,6 +1273,125 @@ function btDraw(g){const cv=$('btv');if(!cv)return;BQ=cv.getContext('2d');BQ.set
  if(g.ph==='push'){const tp=btBack(f.cy,f.Hh,bend,g.hookT),th=2*Math.max(1,Math.round(f.Hh*btProf(g.hookT)));btHook(btX(f.cx,f.L,g.hookT),Math.round(tp-2+g.d*th),g.d>.05); // the point sinks into the body as you hold
   if(guides){const mx=148,my=40,mh=80;bq(mx-1,my-1,8,mh+2,'#070b16');bq(mx,my,6,mh,'#33415c');bq(mx,my+mh*.15,6,mh*.33,'#2f7a3e');bq(mx,my+mh*.48,6,mh*.52,'#8a2a2a');bq(mx-3,my+g.d*mh,12,2,'#ffcf4a')}}}
 
+/*@src 58-fish-moods.js*/
+/* ================= fish moods (2026-12-29) =================
+   From the Fish lab (claude.ai artifact "Armchair Angler fish lab"), Devin: "You are good to push the new fish moods to the game".
+   Every fish now gets a mood when it shows up, on top of its bite style (BITES): bold, shy, curious, lazy or grumpy. The mood
+   changes how it comes in, how close it hangs, how long a pause it wants, how readily it eats and how the bite looks on the rod
+   tip. Fish also move by steering now (a speed and a turn rate, with a wander and a kick-and-glide rhythm) instead of sliding
+   at a set speed, and on the live sonar they tip nose up or down, look short mid-turn and beat their tail to their speed.
+   The states (roam, approach, inspect, under, stare, chase, lurk, charge, bite, leave) and the game's bite odds (bait, lure,
+   time of day, weather, pressure, picky fish) are all kept; the mood multiplies them. No mood names are shown: the player reads
+   the fish. Rockets still hook themselves ("WHAM!") as before; Devin hasn't decided that one yet.
+   MOODS numbers: spd swim speed, wander how much it meanders, notice how far off it sees the bait, hes how often it stops to
+   think, commit how readily it eats, spook jigs in a second that scare it, gap how far under the bait it hangs, patience how long
+   a pause it needs, win how long the bite lasts, beat tail speed, agile how sharply it turns. MOOD_STR and MOOD_RND are the lab's
+   default "mood strength" 70 and "randomness" 50. */
+const MOODS={
+ bold:{spd:1.15,wander:.6,notice:1.2,hes:.1,commit:1.35,spook:6,gap:.9,patience:.8,win:1,beat:1.1,agile:4,bite:'thump'},
+ shy:{spd:.8,wander:1,notice:.9,hes:.65,commit:.8,spook:3,gap:1.8,patience:1.3,win:1.35,beat:.85,agile:3,bite:'tick'},
+ curious:{spd:1,wander:1.4,notice:1.45,hes:.3,commit:1,spook:5,gap:1,patience:1,win:1,beat:1,agile:3.5,bite:'tap'},
+ lazy:{spd:.55,wander:.5,notice:.8,hes:.2,commit:.95,spook:5,gap:1.2,patience:2.2,win:1.6,beat:.65,agile:1.8,bite:'weight'},
+ grumpy:{spd:1.35,wander:.8,notice:1,hes:0,commit:1.1,spook:4,gap:.8,patience:.7,win:.7,beat:1.35,agile:5,bite:'slam'}};
+/* Which moods each fish tends to have. The first five are the lab's. The rest were set when this went in (2026-12-29), from how
+   each fish behaves under the ice: pumpkinseed like bluegill; musky famously follow and look (lazy, curious, shy); lake trout
+   chase hard (bold, grumpy); whitefish are fussy nibblers (shy, curious); cisco school and come up curious; burbot are bold
+   bottom feeders at night; winter bass are sluggish (lazy, shy). */
+const MOOD_MIX={bluegill:{curious:4,shy:3,bold:2,lazy:1,grumpy:.5},pumpkin:{curious:4,shy:3,bold:2,lazy:1,grumpy:.5},
+ perch:{curious:3,bold:3,grumpy:2,shy:1,lazy:1},crappie:{shy:4,lazy:3,curious:2,bold:1,grumpy:.3},
+ walleye:{lazy:3.5,shy:3,bold:2,curious:1,grumpy:1},pike:{grumpy:4,bold:3,lazy:2,curious:1,shy:.5},
+ musky:{lazy:3,curious:2.5,shy:2,grumpy:1.5,bold:1},laker:{bold:3,grumpy:2.5,curious:2,lazy:1.5,shy:1},
+ whitefish:{shy:3,curious:2.5,lazy:2,bold:1,grumpy:.3},cisco:{curious:3,bold:2.5,shy:2,grumpy:1,lazy:.5},
+ burbot:{bold:3,lazy:3,curious:2,grumpy:1,shy:.5},smallmouth:{lazy:3.5,shy:2.5,curious:2,bold:1,grumpy:.5},
+ largemouth:{lazy:4,shy:2,curious:2,bold:1,grumpy:.5}};
+const MOOD_STR=.7,MOOD_RND=.5;
+const pickMood=id=>{const e=Object.entries(MOOD_MIX[id]||MOOD_MIX.perch);let r=Math.random()*e.reduce((a,x)=>a+x[1],0);for(const [k,w] of e){r-=w;if(r<=0)return k}return e[0][0]};
+// one fish's numbers: the mood blended toward average by MOOD_STR, then jittered by MOOD_RND, so no two are quite alike
+function moodQ(m){const M=MOODS[m],q={};
+ for(const k of ['spd','wander','notice','hes','commit','spook','gap','patience','win','beat','agile']){const avg=k==='hes'?.25:k==='spook'?5:k==='agile'?3.5:1;q[k]=(avg+(M[k]-avg)*MOOD_STR)*(1+MOOD_RND*.35*(Math.random()*2-1))}
+ q.bite=M.bite;return q}
+// a fish gets its mood the first time the fish code sees it (so every way a fish arrives gets one: spawn, schools, dev)
+function moodInit(f){f.m=pickMood(f.sp.id);f.q=moodQ(f.m);f.n=[rnd(.3,.9),rnd(0,6),rnd(1,2.2),rnd(0,6),rnd(.2,.6),rnd(0,6)];
+ f.home=f.d;f.heat=0;f.fear=0;f.kick=rnd(0,6);f.vx=(f.vx||0)*f.q.spd;f.vd=0;f.cruise=Math.abs(f.vx)||.1;f.turn=f.face||1;f.beatPh=0;f.spd=0;f.pause=0}
+const fNoise=(f,t,i)=>Math.sin(t*f.n[i]+f.n[i+1])*.65+Math.sin(t*f.n[i]*2.3+f.n[i+1]*1.7)*.35;
+// turn toward a point at speed v; slows on arrival within `arrive`. Returns the distance left.
+function steer(f,tx,td,v,dt,agile,arrive=.06){const ex=tx-f.x,ed=(td-f.d)*1.4,e=Math.hypot(ex,ed)||1e-6,s=v*Math.min(1,e/arrive);
+ const k=Math.min(1,dt*agile*f.q.agile/3.5);f.vx+=(ex/e*s-f.vx)*k;f.vd+=(ed/1.4/e*s-f.vd)*k;return e}
+// jigging stirs them: grumpy ones get fired up, shy ones nervous, curious ones a little interested
+function moodJig(){for(const f of fish){if(!f.q||f.state==='roam'||f.state==='leave')continue;
+ if(f.m==='grumpy')f.heat=Math.min(2,f.heat+.4);else if(f.m==='shy')f.fear+=.35;else if(f.m==='curious')f.heat=Math.min(1.2,f.heat+.15)}}
+// how the rod tip shows a mood's bite: [bend, tremble]. biteAge: seconds since this stage of the bite began.
+let biteAge=0;
+function moodTip(q,w){const t=biteAge;
+ switch(q.bite){case 'slam':return [1.1+Math.sin(T*30)*.15,Math.sin(T*60)*1.5*Math.max(0,1-t*3)*w];
+  case 'tick':return [(t<.12?.45:.32+Math.sin(T*9)*.04)*w,0];
+  case 'weight':return [Math.min(.85,t*1.4),0];
+  case 'tap':return [.75+Math.sin(T*18)*.12,0];
+  default:return [.85+Math.sin(T*20)*.1,0]}}
+function fishAI(dt){
+ const jr=clamp(1-(T-lastMove)/3,0,1),R=(.45+.35*jr)*lure().att,pm=pressure(),lt=lureTime(),ft=FT,free=mode==='wait'&&!biter,vw=deep()?3:1.4,fast=devOn('fast')?3:1,bx=vBX/96;
+ for(const f of fish){if(F&&f===F.f)continue;if(!f.q)moodInit(f);
+  const q=f.q,dx=bx-f.x,dd=lureD-f.d,dist=Math.hypot(dx,dd*(f.state==='roam'?vw:1.4)),a=aff(f);f.t+=dt;
+  f.heat=Math.max(0,f.heat-dt*.25);f.fear=Math.max(0,f.fear-dt*.3);
+  const kick=.8+.4*Math.max(0,Math.sin(T*(2.2+q.beat)+f.kick))**2,V=q.spd*kick; // kick and glide
+  const wx=fNoise(f,T,0)*q.wander,wd=fNoise(f,T,2)*q.wander;
+  const busy=f.state==='roam'||f.state==='leave'||f.state==='bite'||f.state==='lurk'||f.state==='charge';
+  if(!busy&&taps.length>=Math.round(q.spook)&&Math.random()<dt*3){f.state='leave';f.flee=1} // pounding the bait spooks a fish that's on it
+  if(!busy&&f.fear>1.1){f.state='leave';f.flee=1} // a shy one jigged at too much gets nervous and goes
+  let hold=false; // stopped to think this frame
+  if(f.pause>0){f.pause-=dt;hold=true}
+  switch(f.state){
+  case 'roam':{const tx=f.x+Math.sign(f.vx||f.face||1)*.3,td=clamp(f.home+wd*.06,.05,.97);steer(f,tx,td,f.cruise*kick,dt,1.5,.01);f.vd+=wd*.01*dt*10;
+   if(mode==='wait'&&dist<R*(f.bt==='rocket'?1.6:1)*(f.sp.see||1)*q.notice&&Math.random()<dt*(.25+.9*Math.min(1,a))*(.5+jr)){
+    if(Math.random()<q.hes){f.pause=rnd(.4,1.2);hold=true} // stops and has a look first
+    if(f.bt==='rocket'){f.state='lurk';f.t=0;f.lx=Math.abs(f.x)<.32?(f.x<0?-.32:.32):f.x}else{f.state='approach';f.t=0;f.da=f.d;f.circ=f.m==='curious'?(Math.random()<.5?-1:1):0}}
+   break}
+  case 'approach':{if(f.sp.school&&Math.abs(lureD-f.da)>.13){f.state='leave';break} // a cisco won't leave its level to chase
+   let tx=bx,td=lureD;
+   if(f.circ){const r=Math.max(.04,.16-f.t*.05),an=f.t*2.4*f.circ;tx=bx+Math.cos(an)*r;td=lureD+Math.sin(an)*r*.35} // curious: circles in
+   if(f.m==='shy'&&Math.random()<dt*q.hes*.9){f.pause=rnd(.3,.8);if(Math.random()<.4){f.vx=-Math.sign(dx)*.12;f.vd=.02}} // shy: stops, sometimes backs off a touch
+   steer(f,tx,td,(.16+f.sp.fight*.5)*V*(f.m==='grumpy'?1.25:1),dt,3);
+   if(Math.hypot(dx,dd)<.055&&(!f.circ||f.t>1.6)){f.state=homeState(f);f.t=0;f.d0=f.d;f.dur=rnd(3,7)*(.6+Math.min(1,a))*(f.bt==='picker'?1:1.5)*(f.m==='lazy'?1.4:1)}
+   else if(f.t>9)f.state='leave';break}
+  // picker: noses right up to the bait. Curious ones bump it and back off.
+  case 'inspect':{const bump=f.m==='curious'?Math.max(0,Math.sin(f.t*2.2+f.ph))**6*.03:0;
+   steer(f,bx+Math.sin(f.t*1.3+f.ph)*.04*q.wander+(f.x>0?.02:-.02)-bump*Math.sign(f.x||1),lureD+.015+Math.sin(f.t*2)*.01*q.wander,.35*V,dt,3,.03);
+   if(f.d-lureD>2.5*ft)f.state='leave';
+   else if(free&&!hold){const since=T-lastJig,pf=since<.35?.08:since<2.8?1:.35,ok=stillT>=q.patience*.3||since<2.8;
+    if(ok&&Math.random()<dt*a*pf*1.1*lt*Math.sqrt(act(f.sp))*Math.sqrt(pm)*fast*q.commit*(1+.3*f.heat))startBite(f)}
+   if(f.t>f.dur)f.state='leave';break}
+  // follower and up-biter: hang under the bait (shy ones farther down, more so when nervous)
+  case 'under':{const up=f.bt==='lifter',td=lureD+(up?1.6:1)*q.gap*(1+f.fear*.6)*ft;
+   steer(f,bx+Math.sin(f.t*1.1+f.ph)*.03*q.wander,td,2.6*ft*V+.04,dt,2.5,.03);if(lifting)f.t=Math.min(f.t,1);const climbed=(f.d0-f.d)/ft;
+   if(up){if(free&&stillT>q.patience&&f.t>1.2&&Math.random()<dt*1.5){if(commits(f)){f.state='push';f.t=0}else{f.state='leave';f.flee=1}}}
+   else if(climbed>9*(f.m==='bold'||f.m==='grumpy'?1.3:f.m==='lazy'?.6:1)||f.d<.12){f.state='leave';f.flee=1} // followed too far off the bottom and gave up
+   else if(free&&!hold&&climbed>=1.5&&f.t>.3&&(stillT>.6*q.patience||(f.m==='grumpy'&&T-lastJig<.35&&!lifting))){if(commits(f)){f.state='rise';f.t=0}else{f.state='leave';f.flee=1}}
+   else if(free&&!hold&&climbed<1.5&&Math.random()<dt*a*.3*lt*Math.sqrt(act(f.sp))*fast*q.commit*(T-lastJig<2.8&&T-lastJig>.35?1:.4))startBite(f);
+   if(f.t>f.dur)f.state='leave';break}
+  case 'rise':case 'push':{if(steer(f,bx,lureD+.004,(f.state==='push'?2.5:3)*ft*V*(f.m==='lazy'?.7:1),dt,4,.02)<.012){if(free)startBite(f);else f.state=homeState(f)}break}
+  // looker: parks in front of the bait and stares. A lazy one needs a bigger lift before it chases.
+  case 'stare':{const side=f.x<0?-1:1;steer(f,bx+side*(.04+.01*q.gap)+Math.sin(f.t*.8+f.ph)*.02,lureD+.8*ft,.25*V,dt,2,.03);
+   if(lifting&&(liftD-liftFrom)/ft>=1.2*(f.m==='lazy'?1.6:1)){f.state='chase';f.t=0}
+   else if(free&&stillT>2*q.patience&&Math.random()<dt*.06*a*fast*q.commit)startBite(f);
+   if(f.t>f.dur*(f.m==='shy'?1.4:1))f.state='leave';break}
+  case 'chase':{const e=steer(f,bx,lureD+.004,7*ft*V,dt,5,.02);if(e<.5*ft*1.4&&!lifting&&pressT<0){if(free&&commits(f))startBite(f);else{f.state='leave';f.flee=1}}else if(f.t>5)f.state='leave';break}
+  // rocket: waits on the bottom off to the side, then charges when you jig. Grumpy ones go at one jig, lazy ones want three.
+  case 'lurk':{steer(f,f.lx+Math.sin(f.t*.6+f.ph)*.03*q.wander,.95,.2*V,dt,2,.04);
+   const tp=taps.filter(t=>T-t<2.5).length,need=f.m==='grumpy'?1:f.m==='lazy'?3:2;if(free&&(tp>=need||(lifting&&f.t>1))){f.state='charge';f.t=0}else if(f.t>10)f.state='leave';break}
+  // the charge is a burst (2026-12-25): it builds over a quarter second to about 12 ft a second and eases off at the lure
+  case 'charge':{const ce=Math.hypot(f.x-bx,f.d-lureD),v=12*FT*Math.min(1,.45+f.t*2.5)*clamp(.5+ce*4,0,1)*(f.m==='grumpy'?1.2:f.m==='lazy'?.75:1);
+   if(steer(f,bx,lureD+.004,v,dt,7,.01)<.035){if(free){biter=f;bubbles(f,6);sfx.bite();hook();toast('WHAM! It hooked itself!',true)}else f.state='leave'}
+   break}
+  case 'bite':{steer(f,bx,lureD+.01,.6,dt,8,.02);break}
+  case 'leave':{const fl=f.flee?(f.m==='shy'?2.2:f.m==='lazy'?.8:1.5):1;if(!f.lv)f.lv=f.x>=0?1:-1;steer(f,f.lv*1.6,clamp(f.d+(f.flee?.08:.02),.05,.97),.3*fl,dt,f.flee?4:2,.01);break}}
+  if(hold&&f.state!=='bite'&&f.state!=='charge'){f.vx*=Math.exp(-dt*4);f.vd*=Math.exp(-dt*4)}
+  const drift=f.state==='roam'||f.state==='leave'?0:.006*q.wander; // a little extra drift, so no two move alike
+  f.x+=(f.vx+wx*drift)*dt;f.d=clamp(f.d+(f.vd+wd*drift*.5)*dt,.04,.98);
+  f.spd=Math.hypot(f.vx,f.vd*2.2)/.12;f.beatPh+=dt*(3+5*Math.min(3,f.spd))*q.beat;
+  // facing: where it's heading, or toward the bait when it hangs near it; the turn swings over smoothly (looks short mid-turn)
+  const near=f.state!=='roam'&&f.state!=='leave'&&f.state!=='approach';
+  f.face=near&&Math.abs(f.vx)<.04?(dx>0?1:-1):Math.abs(f.vx)>.015?Math.sign(f.vx):f.face;f.turn+=clamp(f.face-f.turn,-dt*(3+q.agile),dt*(3+q.agile))}}
+
 /*@src 60-update.js*/
 /* ================= update ================= */
 function update(dt){
@@ -1294,58 +1417,20 @@ function update(dt){
    if(biteStage==='slack'&&biter.t<.6)liftD=Math.min(liftMax,liftD+1.3*FT*dt);
 
    if(biteT<=0){const b=biter;
-    if(biteStage==='nibble'&&b.pecks>0){b.pecks--;biteStage='gap';biteT=rnd(.45,.85)}
-    else if(biteStage==='gap'){biteStage='nibble';biteT=rnd(.25,.4);bubbles(b,1);sfx.nib()}
-    else if(biteStage==='nibble'){biteStage='bite';biteT=winFor(b);bubbles(b,3);sfx.bite()}
+    if(biteStage==='nibble'&&b.pecks>0){b.pecks--;biteStage='gap';biteT=rnd(.45,.85)*(b.q?b.q.patience:1)}
+    else if(biteStage==='gap'){biteStage='nibble';biteT=rnd(.25,.4);biteAge=0;bubbles(b,1);sfx.nib()}
+    else if(biteStage==='nibble'){biteStage='bite';biteAge=0;biteT=winFor(b);bubbles(b,b.q&&b.q.bite==='slam'?6:b.q&&b.q.bite==='tick'?1:3);sfx.bite()}
     else{b.spits=(b.spits||0)+1;releaseBiter(b.bt==='follower'&&b.spits<2?false:Math.random()<.45);toast(b.bt==='lifter'?'Missed it. That slack line was the bite.':'Missed it...');sfx.miss()}}}
  }
  if(mode==='fight')fight(dt);
  if(mode==='tipup')tuUpdate(dt);
- // fish AI
- const jr=clamp(1-(T-lastMove)/3,0,1),R=(.45+.35*jr)*lure().att,pm=pressure(),lt=lureTime(),ft=FT,free=mode==='wait'&&!biter,vw=deep()?3:1.4;
- const toward=(f,tx,td,v)=>{const ex=tx-f.x,ed=td-f.d,e=Math.hypot(ex,ed);if(e<1e-4)return 0;const s=Math.min(e,v*dt);f.x+=ex/e*s;f.d+=ed/e*s;if(Math.abs(ex)>.003)f.face=Math.sign(ex);return e-s};
- for(const f of fish){if(F&&f===F.f)continue;const dx=-f.x,dd=lureD-f.d,dist=Math.hypot(dx,dd*(f.state==='roam'?vw:1.4)),a=aff(f);f.t+=dt;
-  const busy=f.state==='roam'||f.state==='leave'||f.state==='bite'||f.state==='lurk'||f.state==='charge';
-  if(!busy&&taps.length>=4&&Math.random()<dt*2){f.state='leave';f.sink=1} // pounding the bait spooks a fish that's on it
-  if(f.state==='roam'){f.x+=f.vx*dt;f.d=clamp(f.d+Math.sin(f.t*.7+f.ph)*.02*dt,.05,.97);f.face=Math.sign(f.vx);
-   if(mode==='wait'&&dist<R*(f.bt==='rocket'?1.6:1)*(f.sp.see||1)&&Math.random()<dt*(.25+.9*Math.min(1,a))*(.5+jr)){
-    if(f.bt==='rocket'){f.state='lurk';f.t=0;f.lx=Math.abs(f.x)<.32?(f.x<0?-.32:.32):f.x}else{f.state='approach';f.da=f.d}}}
-  else if(f.state==='approach'&&f.sp.school&&Math.abs(lureD-f.da)>.13)f.state='leave'; // a cisco won't leave its level to chase
-  else if(f.state==='approach'){const v=.16+f.sp.fight*.5;f.x+=dx/dist*v*dt;f.d+=dd/dist*v*dt;f.face=Math.sign(dx)||f.face;
-   if(dist<.05){f.state=homeState(f);f.t=0;f.d0=f.d;f.dur=rnd(3,7)*(.6+Math.min(1,a))*(f.bt==='picker'?1:1.5)}}
-  // picker: noses right up to the bait. Won't chase it far.
-  else if(f.state==='inspect'){const tx=Math.sin(f.t*1.3+f.ph)*.04,td=lureD+.015+Math.sin(f.t*2)*.01;f.x+=(tx-f.x)*dt*3;f.d+=(td-f.d)*clamp(dt*3,0,1);f.face=f.x>0?-1:1;
-   if(f.d-lureD>2.5*ft){f.state='leave'}
-   else if(free){const since=T-lastJig,pf=since<.35?.08:since<2.8?1:.35;if(Math.random()<dt*a*pf*1.1*lt*Math.sqrt(act(f.sp))*Math.sqrt(pm)*(devOn('fast')?3:1))startBite(f)}
-   if(f.t>f.dur)f.state='leave'}
-  // follower and up-biter: hang just under the bait
-  else if(f.state==='under'){const up=f.bt==='lifter';f.x+=(Math.sin(f.t*1.1+f.ph)*.03-f.x)*dt*2;f.face=f.x>0?-1:1;
-   const td=lureD+(up?1.6:1)*ft;f.d+=clamp(td-f.d,-2.3*ft*dt,2.3*ft*dt);if(lifting)f.t=Math.min(f.t,1);
-   const climbed=(f.d0-f.d)/ft;
-   if(up){if(free&&stillT>1&&f.t>1.2&&Math.random()<dt*1.5){if(commits(f)){f.state='push';f.t=0}else{f.state='leave';f.sink=1}}}
-   else if(climbed>9||f.d<.12){f.state='leave';f.sink=1} // followed too far off the bottom and gave up
-   else if(free&&climbed>=1.5&&f.t>.3&&(stillT>.6||(T-lastJig<.35&&!lifting))){if(commits(f)){f.state='rise';f.t=0}else{f.state='leave';f.sink=1}}
-   else if(free&&climbed<1.5&&Math.random()<dt*a*.3*lt*Math.sqrt(act(f.sp))*(devOn('fast')?3:1)*(T-lastJig<2.8&&T-lastJig>.35?1:.4))startBite(f);
-   if(f.t>f.dur)f.state='leave'}
-  else if(f.state==='rise'||f.state==='push'){if(toward(f,0,lureD+.004,(f.state==='push'?2.5:3)*ft)<.01*ft+.004){if(free)startBite(f);else f.state=homeState(f)}}
-  // looker: parks in front of the bait and stares
-  else if(f.state==='stare'){f.x+=(Math.sin(f.t*.8+f.ph)*.02+.04*(f.x<0?-1:1)-f.x)*dt*1.5;f.face=f.x>0?-1:1;f.d+=(lureD+.8*ft-f.d)*clamp(dt*1.2,0,1);
-   if(lifting&&(liftD-liftFrom)/ft>=1.2){f.state='chase';f.t=0}
-   else if(free&&stillT>2&&Math.random()<dt*.06*a*(devOn('fast')?3:1))startBite(f);
-   if(f.t>f.dur)f.state='leave'}
-  else if(f.state==='chase'){const e=toward(f,0,lureD+.004,7*ft);if(e<.5*ft&&!lifting&&pressT<0){if(free&&commits(f))startBite(f);else{f.state='leave';f.sink=1}}else if(f.t>5)f.state='leave'}
-  // rocket: waits on the bottom off to the side, then charges when you jig
-  else if(f.state==='lurk'){f.x+=(f.lx+Math.sin(f.t*.6+f.ph)*.03-f.x)*dt*2;f.d+=(.95-f.d)*dt*1.5;f.face=f.x>0?-1:1;
-   const tp=taps.filter(t=>T-t<2.5).length;if(free&&(tp>=2||(lifting&&f.t>1))){f.state='charge';f.t=0}else if(f.t>10)f.state='leave'}
-  // the charge is a burst, not a teleport (2026-12-25, Devin: it "really zooms"): it builds over a quarter second to about
-  // 12 ft a second and eases off as it reaches the lure. It used to cross at 1.6 water-depths a second, flat out.
-  else if(f.state==='charge'){const ce=Math.hypot(f.x,f.d-lureD);if(toward(f,0,lureD+.004,12*FT*Math.min(1,.45+f.t*2.5)*clamp(.5+ce*4,0,1))<.03){if(free){biter=f;bubbles(f,6);sfx.bite();hook();toast('WHAM! It hooked itself!',true)}else f.state='leave'}}
-  else if(f.state==='bite'){f.x+=(0-f.x)*dt*6;f.d+=(lureD+.01-f.d)*clamp(dt*6,0,1)}
-  else if(f.state==='leave'){if(!f.vx||Math.abs(f.vx)<.2)f.vx=(f.x>=0?1:-1)*.3;f.x+=f.vx*dt;f.face=Math.sign(f.vx);if(f.sink)f.d=Math.min(.97,f.d+.25*dt)}}
+ // fish AI: src/58-fish-moods.js (moods and steering, since 2026-12-29)
+ fishAI(dt);
  for(const b of BUBS)b.t+=dt;BUBS=BUBS.filter(b=>b.t<b.dur);
  fish=fish.filter(f=>Math.abs(f.x)<1.35);
  let tb=0,trem=0;
- if(mode==='wait'&&biter){if(biteStage==='nibble'){tb=.1*rod().win;trem=Math.sin(T*45)*1.2*rod().win}else if(biteStage==='gap'){tb=0}else if(biteStage==='slack'){tb=-.45}else{tb=.8+Math.sin(T*22)*.12}}
+ // the rod tip: each mood bites its own way (a thump, a light tick, a tap-tap, a slow heavy pull or a slam; src/58-fish-moods.js)
+ if(mode==='wait'&&biter){biteAge+=dt;const q=biter.q;if(biteStage==='nibble'){tb=(q&&q.bite==='tick'?.06:.1)*rod().win;trem=Math.sin(T*45)*1.2*rod().win}else if(biteStage==='gap'){tb=0}else if(biteStage==='slack'){tb=-.45}else if(q){[tb,trem]=moodTip(q,rod().win)}else{tb=.8+Math.sin(T*22)*.12}}
  if(mode==='fight'){tb=F.fin?.5+Math.sin(T*8)*.1:clamp(F.ten,0,1.1)*1.05;if(F.mode==='warn')trem=Math.sin(T*50)*2}
  bend+=(tb-bend)*Math.min(1,dt*16);rodTrem=trem;
 }
@@ -1695,13 +1780,17 @@ const SNH=H-WT,[SNV,snv]=mk(W,SNH),SIB=new Float32Array(W*SNH),SIMG=snv.createIm
 const RAMP=[[.25,31,85,232],[.38,41,168,242],[.52,62,224,124],[.66,242,230,74],[.8,255,154,36],[9,232,40,30]];
 function sput(x,y,v){x=Math.round(x);y=Math.round(y);if(x<1||y<1||x>=W-1||y>=SNH-1||Math.random()<.08)return;const w=v+(Math.random()-.5)*.16,k=y*W+x;if(w>SIB[k])SIB[k]=w;
  for(const o of [1,-1,W,-W]){const n=w*(.42+Math.random()*.25);if(n>SIB[k+o])SIB[k+o]=n}}
-function sonarFish(f){const sp=f.sp,L=Math.round(7+15*Math.sqrt(Math.min(f.w,30)/12)),hh=Math.max(1,L*sp.h*.48),me=F&&f===F.f,cx=me?SCX+fishX()-vFace*L*.45:sxF(f.x),cy=sdy(me?vD+.01:f.d),face=me?(vFace<0?-1:1):f.face||1;
- const fast=f.state==='charge'?3:f.state==='approach'||f.state==='leave'||f.state==='chase'||f.state==='rise'?1.8:1,beat=T*(4+4*fast)+f.ph*7,big=L>=13;
+// (2026-12-29, fish moods) a free fish also tips nose up or down as it climbs and dives, looks short for a moment mid-turn, and
+// beats its tail to its speed. A hooked fish (me) is drawn as before.
+function sonarFish(f){const sp=f.sp,L0=Math.round(7+15*Math.sqrt(Math.min(f.w,30)/12)),hh=Math.max(1,L0*sp.h*.48),me=F&&f===F.f,mv=!me&&f.q&&f.turn!=null;
+ const L=mv?Math.max(3,Math.round(L0*(.35+.65*Math.min(1,Math.abs(f.turn))))):L0,cx=me?SCX+fishX()-vFace*L*.45:sxF(f.x),cy=sdy(me?vD+.01:f.d),face=me?(vFace<0?-1:1):mv?(f.turn>=0?1:-1):f.face||1;
+ const tilt=mv?clamp(-f.vd*2.2/Math.max(.04,Math.hypot(f.vx,f.vd*2.2)),-.8,.8)*Math.min(1,f.spd):0,amp=mv?.6+.4*Math.min(1.5,f.spd):1;
+ const fast=f.state==='charge'?3:f.state==='approach'||f.state==='leave'||f.state==='chase'||f.state==='rise'?1.8:1,beat=mv?f.beatPh+f.ph*7:T*(4+4*fast)+f.ph*7,big=L0>=13;
  const dors=sp.id==='burbot'?[[.42,.9]]:sp.long?[[.66,.8]]:sp.id==='walleye'||sp.id==='perch'?[[.24,.4],[.48,.6]]:[[.28,.55]],pk=.55+.4*Math.min(1,Math.sqrt(f.w)/2.6);
  const tail=.55+.45*Math.abs(Math.sin(beat)); // the tail's apparent size changes as it sweeps toward and away from the sonar
  for(let i=0;i<L;i++){const t=i/(L-1),x=face>0?cx+L/2-i:cx-L/2+i;
   const half=t<.2?hh*(.4+.6*t/.2):t<.82?hh*(1-.72*Math.pow((t-.2)/.62,1.3)):hh*.28;
-  const mid=cy+Math.sin(beat-t*3.2)*(.2+.9*t*t)*(big?1:.6);
+  const mid=cy+Math.sin(beat-t*3.2)*(.2+.9*t*t)*(big?1:.6)*amp+tilt*(t-.4)*L*.45;
   for(let y=Math.floor(mid-half-1);y<=Math.ceil(mid+half+1);y++){const r=Math.abs(y-mid)/Math.max(.6,half);if(r>1.3)continue;sput(x,y,pk*(r<=1?1-.5*r*r:.3*(1.3-r)/.3))}
   if(t>.84){const tf=(big?hh*1.15:hh*.7)*tail;for(let y=Math.round(mid-tf);y<=Math.round(mid+tf);y++)sput(x,y,pk*.55)}
   if(big){for(const [a,b] of dors)if(t>=a&&t<=b){const fh=Math.max(1,Math.round(hh*.65*Math.sin(Math.PI*(t-a)/(b-a))+.5));for(let y=1;y<=fh;y++)sput(x,mid-half-y,.46-.05*y)}
